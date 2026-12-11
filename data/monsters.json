@@ -4,15 +4,15 @@
     "goblin_raider": {
       "name": "Goblin Raider",
       "role": "Feral Skirmisher",
+      "move_range": 3,
       "primary_affinity": "Earth",
       "xp_reward": 85,
       "stats": {
-        "hp": {"star": 1, "percent": 15},
-        "might": {"star": 0, "percent": 72},
-        "agility": {"star": 0, "percent": 85},
-        "defence": {"star": 0, "percent": 45},
-        "sense": {"star": 0, "percent": 50},
-        "stamina": {"star": 1, "percent": 10}
+        "hp": 22,
+        "might": 16,
+        "agility": 18,
+        "defence": 10,
+        "luck": 10
       },
       "skills": [
         "claw_swipe",
@@ -24,15 +24,15 @@
     "goblin_slinger": {
       "name": "Goblin Slinger",
       "role": "Ranged Thrower",
+      "move_range": 2,
       "primary_affinity": "Fire",
       "xp_reward": 65,
       "stats": {
-        "hp": {"star": 0, "percent": 85},
-        "might": {"star": 0, "percent": 65},
-        "agility": {"star": 1, "percent": 5},
-        "defence": {"star": 0, "percent": 35},
-        "sense": {"star": 0, "percent": 75},
-        "stamina": {"star": 1, "percent": 10}
+        "hp": 16,
+        "might": 14,
+        "agility": 22,
+        "defence": 8,
+        "luck": 15
       },
       "skills": [
         "rock_toss",

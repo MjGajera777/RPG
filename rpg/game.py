@@ -42,8 +42,12 @@ class Game:
     def __init__(self) -> None:
         pygame.init()
         try:
-            self.screen = pygame.display.set_mode(
-                (VIEW_W, VIEW_H), pygame.SCALED | pygame.RESIZABLE)
+            if pygame.display.get_driver() == "dummy":
+                self.screen = pygame.display.set_mode((VIEW_W, VIEW_H))
+            else:
+                self.screen = pygame.display.set_mode(
+                    (VIEW_W, VIEW_H), pygame.SCALED | pygame.RESIZABLE
+                )
         except pygame.error:
             self.screen = pygame.display.set_mode((VIEW_W, VIEW_H))
         pygame.display.set_caption(TITLE)
@@ -207,7 +211,7 @@ class Game:
                 for st in sheet.visible_stats():
                     st.restore()
                 sheet.condition = "Ready"
-            self.toast_message = "Rested! Full party HP, Stamina, and skills restored."
+            self.toast_message = "Rested! Full party HP and skill pools restored."
             self.toast_timer = 2.5
 
     # -- input ---------------------------------------------------------------
@@ -226,10 +230,20 @@ class Game:
                         if b.phase == "placement"
                         else b.player_combatant.sheet
                     )
-                self.status_window.handle_event(event, active_sheet)
+                self.status_window.handle_event(event, active_sheet, roster=self.roster)
             elif self.battle_screen is not None:
-                if event.type == pygame.KEYDOWN and event.key in (pygame.K_TAB, pygame.K_c):
-                    self.status_window.open()
+                if event.type == pygame.KEYDOWN and event.key in (pygame.K_TAB, pygame.K_c, pygame.K_m):
+                    b = self.battle_screen.battle
+                    active_sheet = (
+                        self.battle_screen.placement_unit.sheet
+                        if b.phase == "placement"
+                        else b.player_combatant.sheet
+                    )
+                    self.status_window.hero_index = next(
+                        (i for i, s in enumerate(self.roster) if s is active_sheet),
+                        self.roster_index,
+                    )
+                    self.status_window.open(view_mode="menu")
                 else:
                     self.battle_screen.handle_event(event)
             elif event.type == pygame.KEYDOWN:
@@ -237,9 +251,10 @@ class Game:
                     self.running = False
                 elif event.key == pygame.K_F2:
                     self.switch_character(1)
-                elif event.key in (pygame.K_TAB, pygame.K_c):
+                elif event.key in (pygame.K_TAB, pygame.K_c, pygame.K_m):
                     self.held_keys.clear()
-                    self.status_window.open()
+                    self.status_window.hero_index = self.roster_index
+                    self.status_window.open(view_mode="menu")
                 elif event.key in (pygame.K_e, pygame.K_RETURN, pygame.K_SPACE):
                     self._interact()
                 elif event.key == pygame.K_F3:
@@ -311,6 +326,8 @@ class Game:
             Player(self.player.tile_x, self.player.tile_y, self.player.facing, status=active_sheet),
             self.sprites,
             self.world.name,
+            roster=self.roster,
+            play_time=self.time,
         )
         pygame.display.flip()
 

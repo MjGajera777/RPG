@@ -9,86 +9,71 @@ A complete reference to every system, formula, control, and data rule currently 
 Every character (player avatar or enemy) follows one unified structure defined in [status.py](rpg/status.py) and loaded from [data/classes.json](data/classes.json), [data/affinities.json](data/affinities.json), and [data/skills.json](data/skills.json):
 
 ```text
-Character = Class + Stats + Affinities + Skills + Level/XP
+Character = Class + Stats (0-100) + Affinity Ranks (F-S) + Skill Ranks (F-S) + Level/Stat Points
 ```
 
 During the current testing build, [game.py](rpg/game.py) spawns you directly into **Starting Town** with a 4-character testing roster (**Mage**, **Warrior**, **Rogue**, **Ranger**) that you can cycle anytime with **`F2`**. *(The Main Menu, Avatar Gender Selection, and Class Selection screens exist in [menus.py](rpg/menus.py) and can be re-enabled later.)*
 
 ---
 
-## 2. The 5-Star Scale (`0★` to `5★`)
+## 2. Ranks (`F` to `S`) for Skills & Affinities
 
-All stats, affinities, and skill costs share the same **0-to-5 star logarithmic scale** (`5×` scaling per star level at `0%`):
+Stars are removed completely. Rankings **`F`, `E`, `D`, `C`, `B`, `A`, `S`** apply strictly to **Skills** and **Elemental Affinities**:
 
-| Star | `0%` Base Units | `50%` Base Units | `100%` Base Units |
-|---|---|---|---|
-| `0★` | `0` | `50` | `100` |
-| `1★` | `500` | `750` | `1,000` |
-| `2★` | `2,500` | `3,750` | `5,000` |
-| `3★` | `12,500` | `18,750` | `25,000` |
-| `4★` | `62,500` | `93,750` | `125,000` |
-| `5★` | `312,500` | `468,750` | `625,000` |
+| Rank | Role |
+|---|---|
+| `F` -> `E` -> `D` -> `C` -> `B` -> `A` -> `S` | Proficiency fills `0%–100%` within each rank; reaching `100%` promotes to the next rank (`S 100%` max). |
 
-### Formulas
-- **`0★`:** `base_units = percent` (e.g., `0★ 10%` = `10` units).
-- **`1★`–`5★`:** `base_units = 100 × (5 ^ star) × (1 + percent / 100)`.
-- **Worked example:** A skill or Basic Attack costing `0★ 10%` Stamina uses `10` units. A character with `1★ 0%` Stamina (`500` units) can perform it **`500 ÷ 10 = 50` times**.
+- **Skill Rank Damage Multiplier:** Higher skill ranks deal stronger damage (`F = 1.00×`, `E = 1.12×`, `D = 1.24×`, `C = 1.36×`, `B = 1.48×`, `A = 1.60×`, `S = 1.72×`).
+- **Worked Examples:**
+  - `Mage` starts with **`F` Rank `Fire`** affinity and **`D` Rank `Air`** affinity.
+  - `Horizontal Slash` and `Vertical Slash` start at **`C` Rank proficiency**.
+  - Casting skills in battle advances both that skill's rank proficiency and its matching elemental affinity's rank proficiency!
 
 ---
 
-## 3. Stats & Roles
+## 3. Stats (`0` to `100`), `Luck` Crit %, & Class Roles
 
-### Fixed Stats (All Classes)
-| Stat | Pooled? | Role in Game | Queued When |
-|---|---|---|---|
-| **HP** | Yes | Total health before defeat | Taking damage |
-| **Might** | No | Attack damage dealt | Physical attacks |
-| **Agility** | No | Turn order priority & dodging | Dodging attacks |
-| **Defence** | No | Reduces physical & special damage | Taking damage, Guarding |
-| **Sense** | No | Accuracy, weakness spotting, clues | Analyze, casting skills, Sense checks |
-| **Stamina** | Yes | Pays for board movement & attacks | Board movement, physical attacks |
+### Fixed Stats (All Classes, `0`–`100`)
+| Stat | Pooled? | Role in Game |
+|---|---|---|
+| **HP** | Yes (`Value × 10` pool) | Maximum health points (`100..1,000` HP pool at `10..100`) |
+| **Might** | No | Attack damage dealt |
+| **Agility** | No | Turn order priority & dodging |
+| **Defence** | No | Reduces physical & special damage |
+| **Luck** | No | **Critical Hit chance in percent (`0%` to `100%`)** — critical hits deal `1.5×` damage |
 
-### Class-Specific Stats (Pooled) & Hidden Stats
-Each class in [data/classes.json](data/classes.json) has one signature pooled resource and one **hidden stat** (invisible in menus until unlocked via `unlock_hidden_stat()`):
+### Class-Specific Stats (`F–S` Rank-Scaled), Hidden Stats & Move Tiles
+Each class in [data/classes.json](data/classes.json) has one signature mastery stat scaling on **`F -> E -> D -> C -> B -> A -> S` Ranks (`0%–100%` proficiency)** like Affinities—unlocking signature `C`-Rank skills and **accelerating how fast you master skills** (`1.00×` at `F` up to `2.00×` at `S`)—plus one **hidden stat** and a **tile movement range**:
 
-| Class | Class Stat | Hidden Stat (Locked Initially) | Primary Affinity |
-|---|---|---|---|
-| **Mage** | `Mana` | `Arcana` (spell shaping) | `Air` |
-| **Warrior** | `Rage` | `Resolve` (endures lethal hits) | `Fire` |
-| **Rogue** | `Focus` | `Instinct` (reads enemy moves) | `Dark` |
-| **Ranger** | `Focus` | `Deadeye` (extends critical range) | `Air` |
-| **Assassin** | `Focus` | `Instinct` (reads enemy moves) | `Dark` |
-| **Tank** | `Guard` | `Aegis` (hardens defence/counters) | `Earth` |
+| Class | Mastery Stat (`F–S` Rank) | Move Tiles / Turn | Hidden Stat (Locked Initially) | Primary Affinity |
+|---|---|---|---|---|
+| **Mage** | `Mana` | `2` | `Arcana` (spell shaping) | `Air` |
+| **Warrior** | `Rage` | `3` | `Resolve` (endures lethal hits) | `Fire` |
+| **Rogue** | `Stealth` | `4` | `Instinct` (reads enemy moves) | `Dark` |
+| **Ranger** | `Focus` | `3` | `Deadeye` (extends critical range) | `Air` |
+| **Assassin** | `Stealth` | `4` | `Instinct` (reads enemy moves) | `Dark` |
+| **Tank** | `Aura` | `2` | `Aegis` (hardens defence/counters) | `Earth` |
 
-### Capacity vs. Current Pool
-- **Pooled stats** (`HP`, `Stamina`, and the Class Stat) track both a **maximum capacity** (shown as `star + percent` and the main proficiency bar) and a **current available pool** (shown as the thin green bar underneath in the Status Window, and as `current/max` in battle).
-- **Resting:** Walk up to any house **Door** in town and press `E` / `Enter` / `Space` to restore all pools (`HP`, `Stamina`, `Mana`) to `100%`.
+### Battle `SP` System (`3` Start / `24` Max) & Resting
+- **SP Pool:** Everyone in your party starts battle with **`3 SP`** (capped at **`24 SP`**).
+- **Skill Costs:** Every skill costs `SP` (`1 SP` for light steps/throws up to `4 SP` for heavy `B`-Rank ultimates).
+- **Earning `SP`:** Basic Attacking gives **`+1 SP`**, starting your turn gives **`+1 SP`**, **Rest** (`[3]`) gives **`+2 additional SP`** and ends your turn guarding, and **SP Tonic** restores **`+6 SP`**.
+- Walk up to any house **Door** in town and press `E` / `Enter` / `Space` to restore HP & party status.
 
 ---
 
-## 4. Experience, Level-Up & the 100% Star Cap
+## 4. Experience, Level-Up (`Max Lv 100`) & `+3 Stat Points`
 
-Stat progression follows two strict rules in [status.py](rpg/status.py):
+Stat progression follows strict rules in [status.py](rpg/status.py):
 
-### Rule 1 — Stats Only Change on Level Up
-- **In battle**, actions do **not** raise stats immediately. Instead, each action awards **Battle XP** and adds a training weight to `pending_training` for the stats you actually used:
-  - Moving 1 tile on the battle board -> queues **`Stamina`** (`+5 XP`)
-  - Basic Attack -> queues **`Might`** + **`Stamina`** (`+15 XP`)
-  - Casting a class skill -> queues **Class Stat** + **`Sense`** (`+15 XP`, or `+10 XP` for Buff/Dash/Heal)
-  - Guarding -> queues **`Defence`** (and `Guard` for Tank) (`+10 XP`)
-  - Analyzing -> queues **`Sense`** (`+10 XP`)
-  - Taking a hit -> queues **`HP`** + **`Defence`** (`+10 XP` to player)
-  - Defeating an enemy -> **`+60 XP` victory bonus**
+- **Battle gives XP, Leveling gives Stat Points:** Battle actions do **not** raise stats automatically. Actions and victories award **XP**; each time you level up (up to **Max Level `100`**), you receive **`+3 Stat Points`**.
 - **XP Thresholds:** `xp_for_level(level) = 100 + (level - 1) × 50`
   - Lv 1 -> 2: `100 XP`
   - Lv 2 -> 3: `150 XP`
   - Lv 3 -> 4: `200 XP`
-- When `xp >= xp_to_next_level`, the character **Levels Up**: a `14.0` percentage-point growth budget (clamped `1.0%`–`10.0%` per stat) is distributed proportionally across the stats queued in `pending_training` (falling back to the class's `leans_on` stats + `HP` + `Stamina` if nothing was queued), and `pending_training` resets for the next level.
-
-### Rule 2 — 100% Star Cap (No Auto-Jump)
-- A stat's proficiency fills from `0%` to `100%` within its current star (`0★` through `5★`).
-- Once a stat reaches **`100%`**, further level-ups **cannot** push it past `100%` or jump it to the next star.
-- In the Status Window, capped stats display a gold **`Quest!`** badge; advancing from `k★ 100%` to `(k+1)★ 0%` requires completing a star-upgrade quest (`upgrade_stat_star()`, to be hooked to the quest system later).
+  - Level caps at **`Lv 100`** (`xp_for_level(100) = 0`).
+- **Allocating Stat Points (`0`–`100`):** Open **Menu** (`Tab` / `M` / `C`), select **Status**, select any fixed stat (`HP`, `Might`, `Agility`, `Defence`, `Luck`), and press `Enter` / `+` or click **`[+]`** to spend 1 Stat Point and raise that stat by `+1` (capped at **`100`**). Class-specific stats (`Mana`, `Rage`, `Stealth`, `Focus`, `Aura`) and Affinities advance strictly via **`F–S` Rank mastery**.
 
 ---
 
@@ -102,21 +87,20 @@ Defined in [data/affinities.json](data/affinities.json):
 - **Light** ↔ **Dark** *(Support/cleansing vs. Draining/debuffs/stealth)*
 
 ### Hidden Fusion Affinities
-- **Ice** (`Water + Air`), **Lava** (`Fire + Earth`), and **Steam** (`Fire + Water`) exist in data as `hidden` fusions.
-- They **do not appear** in the Status Window until unlocked (`unlock_fusion()`), at which point they start at `1★ 0%`.
+- **Ice** (`Water + Air`), **Lava** (`Fire + Earth`), and **Steam** (`Fire + Water`) exist as unlockable fusions (`unlock_fusion()`), starting at **`F` Rank** when discovered.
 
 ---
 
-## 6. Skills & Natural Gating
+## 6. Skills & Stat Unlock Requirements
 
-Skills in [data/skills.json](data/skills.json) define a `base_action`, `cost_stat`, `cost_star`, `cost_percent`, optional `affinity`, and `modifiers`.
+Skills in [data/skills.json](data/skills.json) define a `base_action`, `cost_stat`, numeric `cost`, starting `rank` (`F`–`S`), optional `min_rank` unlock requirement, optional `affinity`, and `modifiers`.
 
-- **Natural Gating:** If a stat's **total capacity** is lower than a skill's cost (for example, `Tempest Surge` costs `2★ 10%` Mana while a starter Mage has `1★ 20%` Mana), the skill is marked **`Gated`** and cannot be cast at all.
+- **Rank Requirements (`min_rank`):** Signature high-tier skills (such as `Tempest Surge` requiring `Mana C Rank` or `War Surge` requiring `Rage C Rank`) unlock automatically as your class stat advances through combat mastery.
 - **Skill Patterns & Ranges in Battle:**
   - `Buff`, `Heal`, `Dash`: Range `0` (self)
   - `Strike`: Range `1` (adjacent tile), or directional slash patterns:
-    - `Horizontal Slash` (`0★ 15%` Stamina): sweeps **3 tiles wide × 2 blocks ahead** (`dx = -1, 0, +1`, `1–2` rows forward).
-    - `Vertical Slash` (`0★ 15%` Stamina): pierces **3 blocks straight ahead** along your column (`dx = 0`, `1–3` rows forward).
+    - `Horizontal Slash` (`C` Rank, `15` Class Pool): sweeps **3 tiles wide × 2 blocks ahead** (`dx = -1, 0, +1`, `1–2` rows forward).
+    - `Vertical Slash` (`C` Rank, `15` Class Pool): pierces **3 blocks straight ahead** along your column (`dx = 0`, `1–3` rows forward).
   - `Area Burst`: Range `2`
   - `Projectile`: Range `3`
 
@@ -124,32 +108,40 @@ Skills in [data/skills.json](data/skills.json) define a `base_action`, `cost_sta
 
 ## 7. Board-Based Turn Battle System
 
-Implemented in [battle.py](rpg/battle.py) and [battle_ui.py](rpg/battle_ui.py) on an **adjustable 2.5D perspective chessboard of at least `8 × 8`** (default `8 × 8` via `BATTLE_BOARD_W` / `BATTLE_BOARD_H` in [settings.py](rpg/settings.py)) facing inward (your party at the bottom front, enemy squad at the far top).
+Implemented in [battle.py](rpg/battle.py), [render3d.py](rpg/render3d.py), and [battle_ui.py](rpg/battle_ui.py) on a large **flat 3D projected chessboard** (`BATTLE_BOARD_W = 10`, `BATTLE_BOARD_H = 10` in [settings.py](rpg/settings.py)) with extruded 3D tiles, 3D corner crystal pillars, 3D faceted chess-piece models, and **smooth chess-hop movement animations**.
 
-- **Overworld vs. Battle:** In `Starting Town`, **only your main character** is visible on the map (`F2` switches who leads). When combat starts, **all 4 party members** (`Mage`, `Warrior`, `Rogue`, `Ranger`) deploy onto the `8 × 8` board together!
-- **Pre-Battle Strategy Phase:** Before Round 1 begins, you can view the enemy formation and place or swap your 4 party members anywhere in the bottom half (`rows 4–7`) using `[1–4]` + `[WASD]` / clicking tiles, then press `Enter` / `Space` or click **Start Battle**.
-- **Active Turn Cue:** When it is a party member's turn, their 3D chess piece displays a **yellow silhouette outline** and **slowly jumps up and down**:
+- **3D Camera Controls:** Press **`Z` / `X`** (or right-click drag) to orbit the 3D board, scroll wheel to zoom, and **`V`** to reset view.
+- **Overworld vs. Battle:** In `Starting Town`, **only your main character** is visible on the map (`F2` switches who leads). When combat starts, **all 4 party members** (`Mage`, `Warrior`, `Rogue`, `Ranger`) deploy onto the flat `10 × 10` 3D board together!
+- **Pre-Battle Strategy Phase:** Before Round 1 begins, you can view the enemy formation and place or swap your 4 party members anywhere in your deployment half (`rows 5–9` on the `10 × 10` board) using `[1–4]` + `[WASD]` / clicking tiles, then press `Enter` / `Space` or click **Start Battle**.
+- **Active Turn Cue & Chess Animations:** When it is a party member's turn, their 3D chess piece displays a **yellow silhouette outline** and **slowly jumps up and down**. Moving or swapping tiles glides each piece with a smooth **chess-piece lift-and-drop arc**.
 
-1. **Turn Order (Agility):** Combatants are sorted by `Agility` descending at battle start (ties favor the player). The Turn Order bar at the top highlights whose turn is active.
+1. **Turn Order (Agility):** Combatants are sorted by `Agility` descending at battle start (ties favor the player).
 2. **Movement (`WASD` / Arrow keys / Click cyan tile):**
-   - Moves 1 orthogonal tile at a time onto unoccupied in-bounds tiles.
-   - Costs **`0★ 5%` Stamina** (`5` units) per tile, awards `+5 XP`, and queues `Stamina` growth.
-3. **Basic Attack (`[1]` or Click adjacent enemy):**
-   - Requires target within **Manhattan distance `1`**.
-   - Costs **`0★ 10%` Stamina** (`10` units).
-   - Raw damage: `Might × 0.45` (`× 1.25` if the target is **Analyzed**).
-4. **Skills (`[2]`):**
-   - Offensive skills deal `max(12, (ClassStat × 0.22 + Might × 0.30) × AffinityMult × AnalyzeMult)`.
+   - Each character displays an **overhead movement counter** (`MV X/Y`) above its head based on its class (`2` for Mage/Tank, `3` for Warrior/Ranger, `4` for Rogue/Assassin).
+   - Moves 1 orthogonal tile at a time (`-1` move tile, awards `+5 XP`). Remaining moves refresh at the start of each turn.
+3. **4-Button Battle Menu (`Fight`, `Item`, `Rest`, `Run Away`):**
+   - **`[1]` Fight** smoothly **zooms the 3D camera in behind your active character** (positioned on the left half of the screen) and opens a **compact 6-part Skill Rectangle** on the right with a **circular Basic Attack button in the middle** plus a **Skill Description Panel & Class Rank Emblem** directly beneath it, alongside the left **Turn-Order Portrait Strip** and top **Action Banner**:
+     - Click the center circle (or press `B` / `Space`) for **Basic Attack** (Manhattan distance `1`, **grants `+1 SP`**, raw damage `Might × 1.4`, `× 1.25` if **Analyzed**, `× 1.5` on **Crit** rolled from `Luck%`).
+     - Click or hover any of the 6 skill parts (or press `1–6`) to spend **SP (`1–4`)** and cast it with a **3D attack lunge, slash/projectile burst, and floating elemental damage numbers**, or use **`Analyze [F]`**, **`End Turn [E]`**, or **`Back [Esc]`** (smoothly zooms back out).
+   - **`[2]` Item** opens your battle satchel (`Healing Potion`, `Swift Tonic`, `SP Tonic`).
+   - **`[3]` Rest** sets `Guarding = True` (halves incoming damage until your next turn), grants **`+2 additional SP`** (max `24`), awards `+10 XP`, and ends your turn.
+   - **`[4]` Run Away** retreats from battle and returns to `Starting Town`.
+4. **Skills & Affinity Counters:**
+   - Offensive skills scale with `(ClassStat × 0.85 + Might × 1.15) × SkillRankMult × AffinityMult × AnalyzeMult × CritMult`, and skill rank mastery speed scales upward with your Class Stat (`Mana`, `Rage`, `Stealth`, `Focus`, `Aura`).
    - **Affinity Counter Multiplier:** `1.3×` if your skill's element counters the target's primary element; `0.75×` if countered; `1.0×` otherwise.
-   - `Buff` / `Dash` skills apply `Guarding` (halves incoming damage until your next turn); `Heal` restores `25%` of max HP.
-5. **Defence Mitigation & Guarding (`[3]`):**
-   - Mitigation reduces raw damage by `min(raw × 0.75, Defence × 0.25)`, with a minimum of `4` damage (or `2` if `Guarding`, which halves post-mitigation damage).
-   - **Guard** sets `Guarding = True`, restores **`0★ 15%` Stamina** (`15` units), queues `Defence` growth, awards `+10 XP`, and ends your turn.
-6. **Analyze (`[4]`):**
-   - Marks the target as `Analyzed` (`+25%` damage from attacks/skills), queues `Sense` growth, and awards `+10 XP`.
-7. **Training Dummy & Goblin Raider (`Starting Town`):**
-   - **Training Dummy** (`(18, 11)`, east of spawn): predictable sparring target that counter-taps when adjacent.
-   - **Goblin Raider** (`(12, 11)`, west of spawn, loaded from [data/monsters.json](data/monsters.json)): real monster that advances across the board and **randomly chooses** between `Claw Swipe`, `Rock Toss` (range 3), `Feral Lunge` (3-tile charge), and `Savage Guard` on its turn (`+85 XP` on defeat).
+   - `Buff` / `Dash` skills apply `Guarding` (halves incoming hits until next turn); `Heal` restores `25%` of max HP.
+5. **Defence Mitigation:**
+   - Mitigation reduces raw damage by `min(raw × 0.70, Defence × 0.60)`, with a minimum of `4` damage (or `2` if `Guarding`, which halves post-mitigation damage).
+6. **Three Reflex Clash Modes (Shove + Follow-Up Ally Strike):**
+   - **A. Directional Chess-Footwork Clash (`Projectile` skills):** Camera drops behind the player character as 4 `W / A / S / D` floor wards light up; match `3 to 5` directional sparks (`1.5–2.5s`) before the ring collapses.
+   - **B. Blade-Lock with Red Feints (`Strike` melee skills):** Both 3D pieces lock nose-to-nose with a `Might vs. Might` Clash Gauge; tap `Space` / Click to overpower—**freeze instantly on `0.35s` Red Guard-Break Eye telegraphs** or snap your poise backward!
+   - **C. Elemental Seal Clash (`Area Burst` skills):** Rushing enemy elemental runes approach the Affinity Ring (`Fire ↔ Water`, `Earth ↔ Air`, `Light ↔ Dark`); press `[1–6]` (or click) for the **opposing counter element** as it enters the center catch band (widened by your **Affinity Rank `F -> S`**) to trigger **Elemental Shatter**!
+   - **Shove & Follow-Up:** Winning any Clash lets you choose `W/A/S/D` (or Click) to **shove the enemy `1–2` tiles**; pushing them into another ally's threat range triggers an automatic **Follow-Up Ally Strike**!
+7. **Analyze (inside `Fight`):**
+   - Marks the target as `Analyzed` (`+25%` damage and `+15%` Critical Hit chance against that target) and awards `+10 XP`.
+8. **Training Dummy & Goblin Raider (`Starting Town`):**
+   - **Training Dummy** (`(18, 11)`, east of spawn): predictable sparring target (`0` Move) that counter-taps when adjacent.
+   - **Goblin Raider** (`(12, 11)`, west of spawn, loaded from [data/monsters.json](data/monsters.json)): advances across the board and randomly chooses between `Claw Swipe`, `Rock Toss` (range 3), `Feral Lunge` (3-tile charge), and `Savage Guard` on its turn (`+85 XP` on defeat).
 
 ---
 
@@ -161,26 +153,34 @@ Implemented in [battle.py](rpg/battle.py) and [battle_ui.py](rpg/battle_ui.py) o
 | `WASD` / `Arrow keys` | Walk tile-by-tile (`4.5` tiles/sec) |
 | `Shift` (held) | Run (`1.8×` speed) |
 | `E` / `Enter` / `Space` | Spar with Training Dummy or Rest at a Door |
-| `Tab` / `C` | Open / close the **Status Window** |
+| `M` / `Tab` / `C` | Open / close the parchment **Menu** (select **Status** inside for detailed stats, affinities, and skills) |
+| `F2` | Switch overworld party leader (`Mage` / `Warrior` / `Rogue` / `Ranger`) |
 | `F3` | Toggle debug coordinates & FPS |
-| `Esc` | Quit game (or close Status Window / exit battle) |
+| `Esc` | Quit game (or go Back inside Menu / exit battle) |
 
-### Status Window (`Tab` / `C`)
+### Party Menu & Nested Status Window (`M` / `Tab` / `C`)
 | Input | Action |
 |---|---|
-| `1` / `2` / `3` or `Left` / `Right` | Switch between **Stats**, **Affinities**, and **Skills** tabs |
-| `Up` / `Down` or Click row | Inspect item description, remaining `%` to upgrade, and training hint |
-| `Tab` / `C` / `Esc` | Close Status Window |
+| `Enter` (on `Status` in Menu) | Open **Status** (`[1] Stats`, `[2] Affinities`, `[3] Skills`) inside Menu |
+| `Q` / `E` (or Click `<Q` / `E>`) | Switch inspected party character |
+| `1` / `2` / `3` or `Left` / `Right` | Switch between **Stats** (with Radar Web), **Affinities**, and **Skills** tabs inside **Status** |
+| `Up` / `Down` or Click row | Inspect stat, affinity rank, or skill rank details |
+| `Enter` / `+` / Click `[+]` | Spend 1 **Stat Point** to raise a fixed stat (`0–100`) on level up |
+| `Esc` | Return from **Status** back to **Menu**, or close **Menu** |
+| `Tab` / `M` / `C` | Close **Menu** immediately |
 
 ### Board Battle
 | Input | Action |
 |---|---|
-| `WASD` / `Arrows` / Click cyan tile | Move 1 tile (`0★ 5%` Stamina) |
-| `1` / Click adjacent enemy | Basic Attack (`0★ 10%` Stamina, Range `1`) |
-| `2` | Open Skills menu (`Up`/`Down` + `Enter` to cast) |
-| `3` | Guard (`+15` Stamina, half damage, ends turn) |
-| `4` | Analyze (`+25%` damage, trains `Sense`) |
-| `5` / `Space` / `Enter` | End Turn |
-| `Tab` / `C` | Inspect Status Window mid-battle |
+| `WASD` / `Arrows` / Click cyan tile | Move 1 tile (uses class `MV` tile counter) |
+| `1` / Click **Fight** | Zoom behind character + open 6-part Skills & Basic Attack circle |
+| `2` / Click **Item** | Open Item submenu (`Healing Potion`, `Swift Tonic`, `Class Elixir`) |
+| `3` / Click **Rest** | Rest (`+15%` class pool, half damage, ends turn) |
+| `4` / Click **Run Away** | Retreat back to `Starting Town` |
+| `1–6` / `B` (in Fight zoom) | Cast Skill 1–6 / Basic Attack (`Space` or center circle) |
+| `F` / `E` (in Fight zoom) | Analyze (`+25%` Dmg / `+15%` Crit) / End Turn |
+| `W / A / S / D` / Arrows / Click (Clash) | Match footwork wards on **Projectile Clash**, then pick **Shove** direction (`1–2` tiles) |
+| `Esc` | Zoom out / close submenu (or Exit when at root) |
+| `Z` / `X` / `V` | Orbit / Reset 3D camera view |
+| `Tab` / `M` / `C` | Open **Menu** (`Status`) & allocate Stat Points mid-battle |
 | `R` (when battle finished) | Spar Again |
-| `Esc` | Exit back to Starting Town |

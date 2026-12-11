@@ -7,19 +7,21 @@ from .settings import TITLE, VIEW_H, VIEW_W
 from .sprites import PlayerSprites
 from .status import CharacterSheet, ClassSummary, list_classes
 from .status_ui import (
-    ACCENT_BLUE,
     ACCENT_GREEN,
-    BORDER_INNER,
-    BORDER_OUTER,
-    CARD_BG,
-    PANEL_BG,
-    PANEL_INNER,
-    ROW_HOVER,
-    STAR_GOLD,
+    BAR_BROWN,
+    BAR_TRACK,
+    GOLD_ACCENT,
+    INK_DARK,
+    INK_MID,
+    INK_MUTED,
+    RANK_COLORS,
+    SEP_BORDER,
     TEXT_DIM,
     TEXT_MUTED,
     TEXT_PRIMARY,
-    draw_star_text,
+    build_hero_portrait,
+    build_parchment_surface,
+    draw_rank_badge,
 )
 
 
@@ -29,13 +31,13 @@ def _draw_button(
     rect: pygame.Rect,
     label: str,
     selected: bool = False,
-    accent: tuple[int, int, int] = ACCENT_BLUE,
+    accent: tuple[int, int, int] = SEP_BORDER,
 ) -> None:
-    bg = ROW_HOVER if selected else CARD_BG
-    border = accent if selected else BORDER_INNER
+    bg = (250, 242, 224) if selected else (216, 194, 162)
+    border = accent if selected else (152, 122, 92)
     pygame.draw.rect(surface, bg, rect, border_radius=6)
     pygame.draw.rect(surface, border, rect, 2 if selected else 1, border_radius=6)
-    txt = font.render(label, True, TEXT_PRIMARY if selected else TEXT_MUTED)
+    txt = font.render(label, True, INK_DARK if selected else INK_MID)
     surface.blit(txt, (rect.centerx - txt.get_width() // 2,
                        rect.centery - txt.get_height() // 2))
 
@@ -98,21 +100,19 @@ class MainMenu:
 
     def draw(self, surface: pygame.Surface) -> None:
         overlay = pygame.Surface((VIEW_W, VIEW_H), pygame.SRCALPHA)
-        overlay.fill((8, 10, 18, 190))
+        overlay.fill((8, 10, 14, 165))
         surface.blit(overlay, (0, 0))
 
-        pygame.draw.rect(surface, PANEL_BG, self._panel, border_radius=10)
-        pygame.draw.rect(surface, BORDER_OUTER, self._panel, 2, border_radius=10)
-        pygame.draw.rect(surface, BORDER_INNER, self._panel.inflate(-8, -8), 1, border_radius=8)
+        surface.blit(build_parchment_surface(self._panel.width, self._panel.height, crest=True), self._panel.topleft)
 
-        title = self._font_title.render(TITLE.upper(), True, TEXT_PRIMARY)
+        title = self._font_title.render(TITLE.upper(), True, INK_DARK)
         surface.blit(title, (self._panel.centerx - title.get_width() // 2, self._panel.top + 34))
 
-        sub = self._font_sub.render("7-Star Build & Affinity RPG", True, STAR_GOLD)
+        sub = self._font_sub.render("Tactical Rank & Build RPG", True, BAR_BROWN)
         surface.blit(sub, (self._panel.centerx - sub.get_width() // 2, self._panel.top + 84))
 
         pygame.draw.line(
-            surface, BORDER_INNER,
+            surface, SEP_BORDER,
             (self._panel.left + 40, self._panel.top + 118),
             (self._panel.right - 40, self._panel.top + 118),
         )
@@ -120,7 +120,7 @@ class MainMenu:
         for i, label in enumerate(self.OPTIONS):
             _draw_button(surface, self._font_btn, self._btn_rects[i], label, self.selected == i)
 
-        hint = self._font_sm.render("[Up/Down] Select   [Enter] Confirm   [Esc] Quit", True, TEXT_DIM)
+        hint = self._font_sm.render("[Up/Down] Select   [Enter] Confirm   [Esc] Quit", True, INK_MID)
         surface.blit(hint, (self._panel.centerx - hint.get_width() // 2, self._panel.bottom - 32))
 
 
@@ -173,44 +173,36 @@ class AvatarSelectMenu:
 
     def draw(self, surface: pygame.Surface, t: float = 0.0) -> None:
         overlay = pygame.Surface((VIEW_W, VIEW_H), pygame.SRCALPHA)
-        overlay.fill((8, 10, 18, 195))
+        overlay.fill((8, 10, 14, 170))
         surface.blit(overlay, (0, 0))
 
-        pygame.draw.rect(surface, PANEL_BG, self._panel, border_radius=10)
-        pygame.draw.rect(surface, BORDER_OUTER, self._panel, 2, border_radius=10)
-        pygame.draw.rect(surface, BORDER_INNER, self._panel.inflate(-8, -8), 1, border_radius=8)
+        surface.blit(build_parchment_surface(self._panel.width, self._panel.height, crest=True), self._panel.topleft)
 
-        title = self._font_lg.render("Step 1: Choose Your Avatar", True, TEXT_PRIMARY)
+        title = self._font_lg.render("Step 1: Choose Your Avatar", True, INK_DARK)
         surface.blit(title, (self._panel.centerx - title.get_width() // 2, self._panel.top + 22))
-        sub = self._font_sm.render("Select your avatar appearance, then proceed to choose a class.", True, TEXT_MUTED)
+        sub = self._font_sm.render("Select your avatar appearance, then proceed to choose a class.", True, INK_MID)
         surface.blit(sub, (self._panel.centerx - sub.get_width() // 2, self._panel.top + 54))
 
-        walk_frame = (int(t * 3) % 3)
         labels = ("Male Avatar", "Female Avatar")
         descs = ("Short-cropped hair & tunic", "Flowing hair & flared tunic")
 
         for i, gender in enumerate(self.GENDERS):
             rect = self._card_rects[i]
             active = (i == self.selected)
-            pygame.draw.rect(surface, PANEL_INNER if active else CARD_BG, rect, border_radius=8)
-            pygame.draw.rect(surface, ACCENT_BLUE if active else BORDER_INNER, rect, 2 if active else 1, border_radius=8)
+            pygame.draw.rect(surface, (248, 238, 218) if active else (222, 202, 172), rect, border_radius=8)
+            pygame.draw.rect(surface, SEP_BORDER if active else (164, 134, 102), rect, 2 if active else 1, border_radius=8)
 
-            # Preview backdrop
-            box = pygame.Rect(rect.centerx - 54, rect.top + 18, 108, 108)
-            pygame.draw.rect(surface, CARD_BG, box, border_radius=6)
-            pygame.draw.rect(surface, BORDER_INNER, box, 1, border_radius=6)
-            frame_idx = walk_frame if active else 0
-            sprite = pygame.transform.scale(self._previews[gender].get("down", frame_idx), (96, 96))
-            surface.blit(sprite, (box.x + 6, box.y + 6))
+            hero = build_hero_portrait(96, 136, "mage", gender)
+            surface.blit(hero, (rect.centerx - 48, rect.top + 10))
 
-            lbl = self._font_md.render(labels[i], True, TEXT_PRIMARY if active else TEXT_MUTED)
-            surface.blit(lbl, (rect.centerx - lbl.get_width() // 2, box.bottom + 14))
-            desc = self._font_sm.render(descs[i], True, TEXT_DIM)
-            surface.blit(desc, (rect.centerx - desc.get_width() // 2, box.bottom + 42))
+            lbl = self._font_md.render(labels[i], True, INK_DARK if active else INK_MID)
+            surface.blit(lbl, (rect.centerx - lbl.get_width() // 2, rect.bottom - 62))
+            desc = self._font_sm.render(descs[i], True, INK_MID)
+            surface.blit(desc, (rect.centerx - desc.get_width() // 2, rect.bottom - 42))
 
             if active:
-                tag = self._font_sm.render("SELECTED", True, STAR_GOLD)
-                surface.blit(tag, (rect.centerx - tag.get_width() // 2, rect.bottom - 24))
+                tag = self._font_sm.render("SELECTED", True, BAR_BROWN)
+                surface.blit(tag, (rect.centerx - tag.get_width() // 2, rect.bottom - 22))
 
         _draw_button(surface, self._font_md, self._back_rect, "Back [Esc]", selected=False)
         _draw_button(surface, self._font_md, self._next_rect, "Choose Class ->", selected=True, accent=ACCENT_GREEN)
@@ -289,103 +281,97 @@ class ClassSelectMenu:
 
     def draw(self, surface: pygame.Surface) -> None:
         overlay = pygame.Surface((VIEW_W, VIEW_H), pygame.SRCALPHA)
-        overlay.fill((8, 10, 18, 195))
+        overlay.fill((8, 10, 14, 170))
         surface.blit(overlay, (0, 0))
 
-        pygame.draw.rect(surface, PANEL_BG, self._panel, border_radius=10)
-        pygame.draw.rect(surface, BORDER_OUTER, self._panel, 2, border_radius=10)
-        pygame.draw.rect(surface, BORDER_INNER, self._panel.inflate(-8, -8), 1, border_radius=8)
+        surface.blit(build_parchment_surface(self._panel.width, self._panel.height, crest=True), self._panel.topleft)
 
         title = self._font_lg.render(
-            f"Step 2: Choose Class  ({self.gender.title()} Avatar)", True, TEXT_PRIMARY
+            f"Step 2: Choose Class  ({self.gender.title()} Avatar)", True, INK_DARK
         )
         surface.blit(title, (38, 34))
         sub = self._font_sm.render(
-            "Stats & affinities are randomly rolled to fit each class role.", True, TEXT_MUTED
+            "Stats & affinity ranks are rolled to fit each class role.", True, INK_MID
         )
         surface.blit(sub, (38, 58))
 
-        # Left column: 4 basic classes
-        for i, cls_info in enumerate(self.classes):
+        for i, cls_info in enumerate(self.classes[:4]):
             rect = self._class_rects[i]
             active = (i == self.selected)
-            pygame.draw.rect(surface, PANEL_INNER if active else CARD_BG, rect, border_radius=6)
-            pygame.draw.rect(surface, ACCENT_BLUE if active else BORDER_INNER, rect, 2 if active else 1, border_radius=6)
+            pygame.draw.rect(surface, (248, 240, 222) if active else (222, 202, 172), rect, border_radius=6)
+            pygame.draw.rect(surface, SEP_BORDER if active else (164, 134, 102), rect, 2 if active else 1, border_radius=6)
 
             mini = pygame.transform.scale(self._sprites[cls_info.id].get("down", 0), (40, 40))
             surface.blit(mini, (rect.x + 8, rect.y + 13))
 
-            name = self._font_md.render(cls_info.name, True, TEXT_PRIMARY if active else TEXT_MUTED)
-            role = self._font_sm.render(cls_info.role, True, TEXT_DIM)
-            cstat = self._font_sm.render(f"Class Stat: {cls_info.class_stat_name}", True, ACCENT_BLUE if active else TEXT_DIM)
+            name = self._font_md.render(cls_info.name, True, INK_DARK if active else INK_MID)
+            role = self._font_sm.render(cls_info.role, True, INK_MID)
+            cstat = self._font_sm.render(f"Class Stat: {cls_info.class_stat_name}", True, BAR_BROWN if active else INK_MUTED)
             surface.blit(name, (rect.x + 56, rect.y + 8))
             surface.blit(role, (rect.x + 56, rect.y + 28))
             surface.blit(cstat, (rect.x + 56, rect.y + 45))
 
-        # Right column: Rolled Character Sheet preview
         detail_rect = pygame.Rect(256, 86, 346, 302)
-        pygame.draw.rect(surface, CARD_BG, detail_rect, border_radius=8)
-        pygame.draw.rect(surface, BORDER_INNER, detail_rect, 1, border_radius=8)
+        pygame.draw.rect(surface, (238, 224, 198), detail_rect, border_radius=6)
+        pygame.draw.rect(surface, (164, 134, 102), detail_rect, 1, border_radius=6)
 
         cls_info = self.classes[self.selected]
         sheet = self.current_sheet
 
-        # Preview portrait + role summary
         pbox = pygame.Rect(detail_rect.x + 12, detail_rect.y + 12, 64, 64)
-        pygame.draw.rect(surface, PANEL_BG, pbox, border_radius=6)
-        pygame.draw.rect(surface, BORDER_INNER, pbox, 1, border_radius=6)
-        avatar = pygame.transform.scale(self._sprites[cls_info.id].get("down", 0), (56, 56))
-        surface.blit(avatar, (pbox.x + 4, pbox.y + 4))
+        pygame.draw.rect(surface, (224, 204, 174), pbox, border_radius=6)
+        pygame.draw.rect(surface, SEP_BORDER, pbox, 1, border_radius=6)
+        avatar = build_hero_portrait(58, 62, cls_info.id, self.gender)
+        surface.blit(avatar, (pbox.x + 3, pbox.y + 1))
 
         tx = pbox.right + 12
-        surface.blit(self._font_lg.render(f"{cls_info.name}  ({self.gender.title()})", True, TEXT_PRIMARY), (tx, detail_rect.y + 12))
-        surface.blit(self._font_sm.render(f"Leans on: {', '.join(cls_info.leans_on)}", True, STAR_GOLD), (tx, detail_rect.y + 36))
+        surface.blit(self._font_lg.render(f"{cls_info.name}  ({self.gender.title()})", True, INK_DARK), (tx, detail_rect.y + 12))
+        surface.blit(self._font_sm.render(f"Leans on: {', '.join(cls_info.leans_on)}", True, BAR_BROWN), (tx, detail_rect.y + 36))
         for li, line in enumerate(_wrap_text(self._font_sm, cls_info.summary, detail_rect.right - tx - 10)[:2]):
-            surface.blit(self._font_sm.render(line, True, TEXT_MUTED), (tx, detail_rect.y + 52 + li * 15))
+            surface.blit(self._font_sm.render(line, True, INK_MID), (tx, detail_rect.y + 52 + li * 15))
 
         pygame.draw.line(
-            surface, BORDER_INNER,
+            surface, (164, 134, 102),
             (detail_rect.x + 12, detail_rect.y + 86),
             (detail_rect.right - 12, detail_rect.y + 86),
         )
 
-        # Rolled stats (left sub-column)
         sx = detail_rect.x + 14
         sy = detail_rect.y + 94
-        surface.blit(self._font_sm.render("ROLLED STATS", True, TEXT_DIM), (sx, sy))
+        surface.blit(self._font_sm.render("ROLLED STATS (0-100)", True, INK_MUTED), (sx, sy))
         sy += 18
         for st in sheet.visible_stats():
-            col = ACCENT_BLUE if st.category == "class" else TEXT_PRIMARY
+            col = BAR_BROWN if st.category == "class" else INK_DARK
             surface.blit(self._font_sm.render(st.name, True, col), (sx, sy))
-            star, pct = st.star_and_percent
-            draw_star_text(surface, self._font_sm, (sx + 158, sy), star, pct, right_align=True)
+            bar_r = pygame.Rect(sx + 68, sy + 3, 50, 7)
+            pygame.draw.rect(surface, BAR_TRACK, bar_r, border_radius=2)
+            if st.value_ratio > 0:
+                pygame.draw.rect(surface, BAR_BROWN, (bar_r.x, bar_r.y, max(2, int(bar_r.width * st.value_ratio)), 7), border_radius=2)
+            val_txt = f"{st.rank} {int(st.proficiency)}%" if st.rank_scaled else (f"{st.value}%" if st.id == "luck" else f"{st.value}")
+            v_surf = self._font_sm.render(val_txt, True, INK_DARK)
+            surface.blit(v_surf, (sx + 162 - v_surf.get_width(), sy))
             sy += 22
 
-        # Rolled attributes / affinities (right sub-column)
         ax = detail_rect.x + 188
         ay = detail_rect.y + 96
-        surface.blit(self._font_sm.render("ROLLED AFFINITIES", True, TEXT_DIM), (ax, ay))
+        surface.blit(self._font_sm.render("AFFINITY RANKS", True, INK_MUTED), (ax, ay))
         ay += 20
         for aff in sheet.affinities:
             pygame.draw.circle(surface, aff.color, (ax + 5, ay + 6), 4)
             lbl = aff.name + (" *" if aff.is_primary else "")
-            col = TEXT_PRIMARY if aff.units > 0 else TEXT_DIM
+            col = INK_DARK if aff.is_trained else INK_MUTED
             surface.blit(self._font_sm.render(lbl, True, col), (ax + 14, ay))
-            star, pct = aff.star_and_percent
-            draw_star_text(
+            draw_rank_badge(
                 surface, self._font_sm, (detail_rect.right - 14, ay),
-                star, pct,
-                color=col,
-                star_color=STAR_GOLD if aff.units > 0 else TEXT_DIM,
-                right_align=True,
+                aff.rank, proficiency=aff.proficiency,
+                right_align=True, dimmed=(not aff.is_trained), on_parchment=True,
             )
             ay += 22
 
         ay += 6
-        surface.blit(self._font_sm.render(f"Starter Skills: {len(sheet.skills)}", True, TEXT_MUTED), (ax, ay))
-        surface.blit(self._font_sm.render(f"Primary: {sheet.primary_affinity}", True, STAR_GOLD), (ax, ay + 18))
+        surface.blit(self._font_sm.render(f"Starter Skills: {len(sheet.skills)}", True, INK_MID), (ax, ay))
+        surface.blit(self._font_sm.render(f"Primary: {sheet.primary_affinity}", True, RANK_COLORS.get("A", BAR_BROWN)), (ax, ay + 18))
 
-        # Bottom buttons
         _draw_button(surface, self._font_md, self._back_rect, "Back [Esc]", selected=False)
-        _draw_button(surface, self._font_md, self._reroll_rect, "Reroll Stats [R]", selected=True, accent=STAR_GOLD)
+        _draw_button(surface, self._font_md, self._reroll_rect, "Reroll Stats [R]", selected=True, accent=BAR_BROWN)
         _draw_button(surface, self._font_md, self._start_rect, "Start Adventure [Enter]", selected=True, accent=ACCENT_GREEN)

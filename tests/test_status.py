@@ -8,43 +8,40 @@ from rpg.menus import AvatarSelectMenu, ClassSelectMenu, MainMenu
 from rpg.player import Player
 from rpg.sprites import PlayerSprites
 from rpg.status import (
+    MAX_LEVEL,
+    MAX_STAT_VALUE,
+    RANKS,
+    STAT_POINTS_PER_LEVEL,
     CharacterSheet,
-    format_star,
-    from_base_units,
+    format_rank,
     list_classes,
-    star_capacity,
-    to_base_units,
+    rank_index,
 )
 from rpg.status_ui import StatusWindow
 
 
-def test_star_scale_matches_design_worked_example():
-    assert star_capacity(0) == 100.0
-    assert star_capacity(1) == 1000.0
-    assert star_capacity(5) == 625_000.0
+def test_ranks_apply_to_skills_and_affinities_only():
+    assert RANKS == ("F", "E", "D", "C", "B", "A", "S")
+    assert rank_index("F") == 0
+    assert rank_index("C") == 3
+    assert rank_index("S") == 6
+    assert format_rank("F", 0.0) == "F Rank (0%)"
+    assert format_rank("C", 40.0) == "C Rank (40%)"
+    assert format_rank("S", 100.0) == "S Rank (MAX)"
 
-    # 0★ 10% skill cost (10 units) with 1★ 0% Stamina (500 units) -> 50 casts
-    stamina_pool = to_base_units(1, 0)
-    skill_cost = to_base_units(0, 10)
-    assert stamina_pool == pytest.approx(500.0)
-    assert skill_cost == pytest.approx(10.0)
-    assert int(stamina_pool // skill_cost) == 50
-
-    assert to_base_units(2, 0) == pytest.approx(2500.0)
-    assert to_base_units(5, 0) == pytest.approx(312_500.0)
-    assert from_base_units(500.0) == (1, pytest.approx(0.0))
-    assert from_base_units(750.0) == (1, pytest.approx(50.0))
-    assert format_star(1, 0.0) == "1★ 0%"
-    assert format_star(0, 10.0) == "0★ 10%"
-
-
-def test_star_scale_rejects_invalid_inputs():
     with pytest.raises(ValueError):
-        star_capacity(-1)
-    with pytest.raises(ValueError):
-        star_capacity(6)
-    with pytest.raises(ValueError):
-        to_base_units(1, -5)
+        rank_index("Z")
+
+    sheet = CharacterSheet.create_default("mage")
+    assert sheet.get_affinity("Fire").rank == "F"
+    assert sheet.get_affinity("Air").rank == "D"
+    horiz = next(sk for sk in sheet.skills if sk.id == "horizontal_slash")
+    assert horiz.rank == "C"
+
+    # Stars are completely removed from stats, affinities, and skills
+    for st in sheet.visible_stats():
+        assert not hasattr(st, "star")
+        assert 0 <= st.value <= MAX_STAT_VALUE
 
 
 def test_default_mage_status_structure():
@@ -54,22 +51,25 @@ def test_default_mage_status_structure():
 
     stat_ids = [s.id for s in sheet.visible_stats()]
     assert stat_ids == [
-        "hp", "might", "agility", "defence", "sense", "stamina", "mana",
+        "hp", "might", "agility", "defence", "luck", "mana",
     ]
     assert sheet.get_stat("mp") is None
+    assert sheet.get_stat("stamina") is None
+    assert sheet.get_stat("sense") is None
+    assert sheet.crit_chance == pytest.approx(18.0)
 
     aff_names = [a.name for a in sheet.visible_affinities()]
     assert aff_names == ["Fire", "Water", "Earth", "Air", "Light", "Dark"]
 
 
-def test_all_four_classes_load_cleanly():
+def test_all_classes_load_cleanly():
     expected = {
         "mage": "Mana",
         "warrior": "Rage",
-        "rogue": "Focus",
+        "rogue": "Stealth",
         "ranger": "Focus",
-        "assassin": "Focus",
-        "tank": "Guard",
+        "assassin": "Stealth",
+        "tank": "Aura",
     }
     assert [c.id for c in list_classes()] == list(expected.keys())
     for cid, class_stat in expected.items():
@@ -85,85 +85,77 @@ def test_random_role_distribution_respects_role_bias():
     assassin = CharacterSheet.roll_for_class("assassin", gender="female", rng=rng)
     warrior = CharacterSheet.roll_for_class("warrior", gender="male", rng=rng)
 
-    # Role biases hold cleanly on the 7-star scale
-    assert tank.get_stat("hp").capacity_units > mage.get_stat("hp").capacity_units
-    assert tank.get_stat("defence").capacity_units > mage.get_stat("defence").capacity_units
-    assert warrior.get_stat("might").capacity_units > mage.get_stat("might").capacity_units
-    assert assassin.get_stat("agility").capacity_units > tank.get_stat("agility").capacity_units
-    assert mage.get_stat("sense").capacity_units > tank.get_stat("sense").capacity_units
+    assert tank.get_stat("hp").value > mage.get_stat("hp").value
+    assert tank.get_stat("defence").value > mage.get_stat("defence").value
+    assert warrior.get_stat("might").value > mage.get_stat("might").value
+    assert assassin.get_stat("agility").value > tank.get_stat("agility").value
+    assert assassin.get_stat("luck").value > tank.get_stat("luck").value
 
-    # Repeated rolls produce varied distributions
     rolls = [
-        CharacterSheet.roll_for_class("mage", rng=random.Random(i)).get_stat("mana").capacity_units
+        CharacterSheet.roll_for_class("mage", rng=random.Random(i)).get_stat("mana").value
         for i in range(10)
     ]
     assert len(set(rolls)) > 1
-    assert any(a.is_primary and a.units > 0 for a in mage.affinities)
+    assert any(a.is_primary and a.is_trained for a in mage.affinities)
 
 
-def test_usage_proficiency_and_star_cap_no_auto_jump():
+def test_level_up_grants_3_stat_points_caps_at_100_and_ranks_promote():
     sheet = CharacterSheet.create_default("warrior")
+    might = sheet.get_stat("might")
+    luck = sheet.get_stat("luck")
+    start_might = might.value
+    start_luck = luck.value
 
-    # Actions queue training without changing stats until level-up
-    hp_before = sheet.get_stat("hp").proficiency
-    def_before = sheet.get_stat("defence").proficiency
-    might_before = sheet.get_stat("might").proficiency
-    sta_before = sheet.get_stat("stamina").proficiency
-
-    sheet.record_damage_taken(damage_units=10.0, mitigated_units=5.0)
-    sheet.record_physical_attack(stamina_cost_units=2.0, damage_dealt_units=8.0)
-    sheet.record_dodge()
-    sheet.record_sense_use()
-    sheet.record_class_action("rage", 2.0)
-
-    # Stats have NOT changed yet before reaching the XP threshold
-    assert sheet.get_stat("hp").proficiency == hp_before
-    assert sheet.get_stat("defence").proficiency == def_before
-    assert sheet.get_stat("might").proficiency == might_before
-    assert sheet.get_stat("stamina").proficiency == sta_before
-    assert sheet.get_stat("hp").current_units < sheet.get_stat("hp").capacity_units
-
-    # Partial XP below threshold does not level up or change stats
+    # Partial XP below threshold does not level up or grant stat points
     assert sheet.gain_xp(50) == []
     assert sheet.level == 1
-    assert sheet.get_stat("might").proficiency == might_before
+    assert sheet.stat_points == 0
+    assert might.value == start_might
 
-    # Hitting XP threshold triggers Level 2 and applies queued stat gains
+    # Leveling up grants +3 Stat Points (stats stay unchanged until player allocates them)
     level_ups = sheet.gain_xp(50)
     assert len(level_ups) == 1
     assert level_ups[0].new_level == 2
+    assert level_ups[0].points_gained == STAT_POINTS_PER_LEVEL
     assert sheet.level == 2
-    assert sheet.get_stat("hp").proficiency > hp_before
-    assert sheet.get_stat("defence").proficiency > def_before
-    assert sheet.get_stat("might").proficiency > might_before
-    assert sheet.get_stat("stamina").proficiency > sta_before
-    assert sheet.get_stat("agility").proficiency > 75.0
-    assert sheet.get_stat("sense").proficiency > 60.0
-    assert sheet.get_stat("rage").proficiency > 15.0
+    assert sheet.stat_points == 3
+    assert might.value == start_might
 
-    # Cap rule: pushing a stat to 100% stops increasing and does NOT jump a star
-    might_stat = sheet.get_stat("might")
-    start_star = might_stat.star
-    sheet.gain_stat_proficiency("might", 500.0)
-    assert might_stat.star == start_star
-    assert might_stat.proficiency == 100.0
-    assert might_stat.remaining_to_upgrade == 0.0
-    assert might_stat.is_upgrade_ready
+    # Spending stat points increments values within 0..100
+    assert sheet.allocate_stat_point("might", 2) is True
+    assert sheet.allocate_stat_point("luck", 1) is True
+    assert might.value == start_might + 2
+    assert luck.value == start_luck + 1
+    assert sheet.crit_chance == pytest.approx(float(luck.value))
+    assert sheet.stat_points == 0
+    assert sheet.allocate_stat_point("might", 1) is False
 
-    # Leveling up further cannot push Might past 100% until an upgrade quest runs
-    sheet.record_physical_attack(stamina_cost_units=1.0, damage_dealt_units=5.0)
-    sheet.gain_xp(sheet.xp_to_next_level)
-    assert might_stat.star == start_star
-    assert might_stat.proficiency == 100.0
+    # Cap stat at 100 without wasting leftover points
+    sheet.stat_points = 500
+    expected_spent = 100 - luck.value
+    assert sheet.allocate_stat_point("luck", 200) is True
+    assert luck.value == 100
+    assert sheet.stat_points == 500 - expected_spent
+    assert sheet.allocate_stat_point("luck", 1) is False
 
-    # Completing an upgrade quest promotes to next star at 0%
-    assert sheet.upgrade_stat_star("might") is True
-    assert might_stat.star == start_star + 1
-    assert might_stat.proficiency == 0.0
-    assert not might_stat.is_upgrade_ready
-    sheet.record_physical_attack(stamina_cost_units=1.0, damage_dealt_units=5.0)
-    sheet.gain_xp(sheet.xp_to_next_level)
-    assert might_stat.proficiency > 0.0
+    # Level caps strictly at MAX_LEVEL = 100
+    sheet.stat_points = 0
+    sheet.gain_xp(10_000_000)
+    assert sheet.level == MAX_LEVEL
+    assert sheet.xp == 0
+    assert sheet.xp_to_next_level == 0
+    assert sheet.gain_xp(500) == []
+    assert sheet.level == MAX_LEVEL
+
+    # Skill & Affinity Rank progression (F -> E -> D -> C -> B -> A -> S, max S 100%)
+    fire = sheet.get_affinity("Fire")
+    start_rank = fire.rank
+    _, promoted = fire.gain_proficiency(120.0)
+    assert promoted is True
+    assert rank_index(fire.rank) == rank_index(start_rank) + 1
+    fire.gain_proficiency(1000.0)
+    assert fire.rank == "S"
+    assert fire.proficiency == 100.0
 
 
 def test_gender_rejects_invalid_value():
@@ -180,53 +172,67 @@ def test_hidden_stats_and_fusions_stay_hidden_until_unlocked():
     assert sheet.unlock_hidden_stat("arcana") is True
     assert sheet.unlock_hidden_stat("arcana") is False
     assert "arcana" in [s.id for s in sheet.visible_stats()]
-    assert sheet.get_stat("arcana").star_and_percent == (1, 0.0)
+    assert sheet.get_stat("arcana").value >= 1
 
     assert sheet.unlock_fusion("Ice") is True
     assert "Ice" in [a.name for a in sheet.visible_affinities()]
-    assert sheet.get_affinity("Ice").star_and_percent == (1, 0.0)
+    assert sheet.get_affinity("Ice").rank == "F"
 
 
-def test_natural_gating_and_pool_spending():
+def test_stat_gating_and_pool_spending():
     sheet = CharacterSheet.create_default("mage")
     mana = sheet.get_stat("mana")
-    stamina = sheet.get_stat("stamina")
-    assert mana is not None and stamina is not None
+    assert mana is not None
+    assert mana.rank_scaled is True
+    assert mana.rank == "D"
+    assert mana.proficiency == pytest.approx(20.0)
+    assert mana.capacity_units == pytest.approx(320.0)
 
     spark = next(sk for sk in sheet.skills if sk.id == "spark_bolt")
     quick = next(sk for sk in sheet.skills if sk.id == "quick_step")
     tempest = next(sk for sk in sheet.skills if sk.id == "tempest_surge")
 
-    # 1★ 0% Stamina (500 units) casts 0★ 10% skill (10 units) 50 times
     quick_avail = sheet.skill_status(quick)
     assert not quick_avail.gated
-    assert quick_avail.casts_possible == 50
+    assert quick_avail.casts_possible == 32
+    assert quick_avail.stat_name == "Mana"
 
     spark_avail = sheet.skill_status(spark)
     assert not spark_avail.gated
     assert spark_avail.affordable
-    assert spark_avail.casts_possible == 60
+    assert spark_avail.casts_possible == 32
 
+    # Tempest Surge requires C Rank in Mana (Mage starts at D Rank)
     tempest_avail = sheet.skill_status(tempest)
+    assert tempest_avail.min_rank == "C"
     assert tempest_avail.gated
     assert not tempest_avail.affordable
-    assert tempest_avail.casts_possible == 0
 
-    assert mana.spend(spark.cost_units)
-    assert sheet.skill_status(spark).casts_possible == 59
+    assert sheet.spend_skill_cost(spark)
+    assert sheet.skill_status(spark).casts_possible == 31
     mana.restore()
-    assert sheet.skill_status(spark).casts_possible == 60
+    assert sheet.skill_status(spark).casts_possible == 32
+
+    # Unique class stats scale strictly like Affinities (not Stat Points)
+    sheet.gain_xp(1000)
+    assert sheet.allocate_stat_point("mana", 1) is False
+    mana.gain_proficiency(90.0)
+    assert mana.rank == "C"
+    assert not sheet.skill_status(tempest).gated
 
 
-def test_status_window_renders_all_tabs_and_handles_input(monkeypatch):
+def test_status_window_renders_all_tabs_and_allocates_points(monkeypatch):
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
     pygame.init()
     try:
         surface = pygame.Surface((640, 480))
         sprites = PlayerSprites()
         player = Player(4, 4)
-        # Deplete Mana slightly and unlock one hidden stat + fusion to test all paths
-        player.status.get_stat("mana").spend(to_base_units(0, 20))
+        player.status.gain_xp(100)
+        assert player.status.stat_points == 3
+        hp_before = player.status.get_stat("hp").value
+
+        player.status.get_stat("mana").spend(20.0)
         player.status.unlock_hidden_stat("arcana")
         player.status.unlock_fusion("Ice")
 
@@ -234,13 +240,42 @@ def test_status_window_renders_all_tabs_and_handles_input(monkeypatch):
         assert not win.is_open
         win.open()
         assert win.is_open
+        assert win.view_mode == "menu"
+
+        # Render Party Menu view with roster, then enter Status (all 3 tabs inside)
+        roster = [
+            player.status,
+            CharacterSheet.create_default("warrior"),
+            CharacterSheet.create_default("rogue"),
+            CharacterSheet.create_default("ranger"),
+        ]
+        win.draw(surface, player, sprites, "Starting Town", roster=roster, play_time=206.0)
+        win.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN), player.status, roster=roster)
+        assert win.view_mode == "detail"
 
         for tab in range(3):
             win.set_tab(tab)
-            win.draw(surface, player, sprites, "Starting Town")
+            win.draw(surface, player, sprites, "Starting Town", roster=roster)
 
-        # Navigate down and switch tabs via keyboard events
+        # Esc inside Status returns to the parent Menu, and Enter re-opens Status
+        win.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE), player.status, roster=roster)
+        assert win.is_open
+        assert win.view_mode == "menu"
+        win.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN), player.status, roster=roster)
+        assert win.view_mode == "detail"
+
+        # Cycle party hero with E / Q
+        win.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e), player.status, roster=roster)
+        assert win.hero_index == 1
+        win.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_q), player.status, roster=roster)
+        assert win.hero_index == 0
+
+        # Spend 1 stat point on row 0 (HP) via Enter
         win.set_tab(0)
+        win.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN), player.status)
+        assert player.status.get_stat("hp").value == hp_before + 1
+        assert player.status.stat_points == 2
+
         win.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN), player.status)
         assert win.selected_index == 1
         win.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RIGHT), player.status)
@@ -270,18 +305,41 @@ def test_menus_flow_and_rendering(monkeypatch):
 
         cls_menu = ClassSelectMenu(gender=avatar.chosen_gender)
         cls_menu.draw(surface)
-        before = [s.capacity_units for s in cls_menu.current_sheet.visible_stats()]
+        before = [s.value for s in cls_menu.current_sheet.visible_stats()]
         cls_menu.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN))
         assert cls_menu.current_sheet.class_id == "warrior"
         assert cls_menu.current_sheet.gender == "female"
         cls_menu.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r))
         assert cls_menu.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN)) == "start"
-        assert len(before) == 7
+        assert len(before) == 6
 
-        # Game boots directly into the world during testing (no menus)
         game = Game()
         assert not hasattr(game, "main_menu")
         assert not game.status_window.is_open
+        game.draw()
+
+        # Verify pressing M or Tab in Game.handle_events() opens Menu -> Status cleanly
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m))
+        game.handle_events()
+        assert game.status_window.is_open
+        assert game.status_window.view_mode == "menu"
+        game.draw()
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+        game.handle_events()
+        assert game.status_window.view_mode == "detail"
+        game.draw()
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+        game.handle_events()
+        assert game.status_window.is_open
+        assert game.status_window.view_mode == "menu"
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+        game.handle_events()
+        assert not game.status_window.is_open
+
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_TAB))
+        game.handle_events()
+        assert game.status_window.is_open
+        assert game.status_window.view_mode == "menu"
         game.draw()
     finally:
         pygame.quit()

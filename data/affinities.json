@@ -49,7 +49,7 @@
       "name": "Ice",
       "tier": "Dual",
       "ingredients": ["Water", "Air"],
-      "required_stars": 3,
+      "required_rank": "C",
       "color": [150, 228, 250],
       "identity": "Freezing and strong crowd control."
     },
@@ -58,7 +58,7 @@
       "name": "Lava",
       "tier": "Dual",
       "ingredients": ["Fire", "Earth"],
-      "required_stars": 3,
+      "required_rank": "C",
       "color": [242, 128, 48],
       "identity": "Burning plus armour breaking."
     },
@@ -67,7 +67,7 @@
       "name": "Steam",
       "tier": "Dual",
       "ingredients": ["Fire", "Water"],
-      "required_stars": 4,
+      "required_rank": "B",
       "color": [205, 220, 232],
       "identity": "Scalding area damage that lowers enemy accuracy."
     }

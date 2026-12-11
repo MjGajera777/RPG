@@ -1,15 +1,12 @@
-"""Character status model, 7-star scale, proficiency progression, affinities, and skills (no pygame).
+"""Character status model: 0-100 stats, Luck crit %, F-S skill/affinity ranks, and level-up stat points.
 
-Follows the planning document:
-    Character = Class + Stats + Affinities + Skills
-All stats, affinities, and skill costs share the same 7-star logarithmic scale
-(each star is 100x the previous star).
-
-Proficiency & Star Cap rule:
-- Each stat tracks its current `star` (1..7) and `proficiency` (0%..100%).
-- Using a stat raises its proficiency within its current star.
-- Once proficiency reaches 100%, it stops increasing and will NOT auto-jump
-  to the next star until an upgrade quest promotes it via `upgrade_star()`.
+Design rules:
+- Stars are removed completely.
+- Stats (`HP`, `Might`, `Agility`, `Defence`, `Luck`, Class stats, Hidden stats) range from 0 to 100.
+- `Luck` directly determines Critical Hit chance in percent (0% to 100%).
+- Rankings (`F`, `E`, `D`, `C`, `B`, `A`, `S`) apply ONLY to Skills and Elemental Affinities.
+- Battle rewards XP; reaching XP thresholds levels up (max Lv 100) and grants +3 Stat Points
+  to allocate manually toward any stat (0..100).
 """
 from __future__ import annotations
 
@@ -20,58 +17,26 @@ import random
 
 from .settings import DATA_DIR
 
-MIN_STAR = 0
-MAX_STARS = 5
-STAR_RATIO = 5
+MIN_STAT_VALUE = 0
+MAX_STAT_VALUE = 100
+MAX_LEVEL = 100
+STAT_POINTS_PER_LEVEL = 3
+START_SP = 3
+MAX_SP = 24
+
+RANKS: tuple[str, ...] = ("F", "E", "D", "C", "B", "A", "S")
 
 
-def star_capacity(star: int) -> float:
-    """Full 100% capacity in base units for `star` (0★=100, 1★=1000, ..., 5★=625,000)."""
-    if not MIN_STAR <= star <= MAX_STARS:
-        raise ValueError(f"Star level must be between {MIN_STAR} and {MAX_STARS}, got {star}")
-    if star == 0:
-        return 100.0
-    return float(200 * (STAR_RATIO ** star))
-
-
-def to_base_units(star: int, percent: float) -> float:
-    """Convert a (star, percent) reading to underlying base units.
-
-    0★ spans 0..100 units (so 0★ 10% = 10 units).
-    Each star 1..5 scales by 5x at 0%: 1★ 0% = 500 (50 casts of 0★ 10%),
-    2★ 0% = 2,500, ..., 5★ 0% = 312,500, and fills +100% up to 2x its base.
-    """
-    if not MIN_STAR <= star <= MAX_STARS:
-        raise ValueError(f"Star level must be between {MIN_STAR} and {MAX_STARS}, got {star}")
-    if percent < 0:
-        raise ValueError(f"Percent cannot be negative, got {percent}")
-    if star == 0:
-        return float(percent)
-    base = 100.0 * (STAR_RATIO ** star)
-    return base * (1.0 + percent / 100.0)
-
-
-def from_base_units(units: float) -> tuple[int, float]:
-    """Convert underlying base units into (star, percent) on the 0..5 star scale."""
-    if units <= 0:
-        return (0, 0.0)
-    if units <= 100.0:
-        return (0, float(units))
-    for star in range(1, MAX_STARS + 1):
-        base = 100.0 * (STAR_RATIO ** star)
-        top = base * 2.0
-        if units < base:
-            return (star - 1, 100.0)
-        if units <= top or star == MAX_STARS:
-            pct = ((units / base) - 1.0) * 100.0
-            if star == MAX_STARS:
-                pct = min(pct, 100.0)
-            return (star, pct)
-    return (MAX_STARS, 100.0)
+def rank_index(rank: str) -> int:
+    """Return ordinal 0..6 for rank `'F'..'S'`, raising ValueError on invalid rank."""
+    norm = rank.upper()
+    if norm not in RANKS:
+        raise ValueError(f"Rank must be one of {RANKS}, got {rank!r}")
+    return RANKS.index(norm)
 
 
 def format_percent(percent: float) -> str:
-    """Format a star percentage concisely without losing small non-zero values."""
+    """Format a percentage concisely without losing small non-zero values."""
     if percent <= 0:
         return "0%"
     if percent < 0.1:
@@ -82,15 +47,34 @@ def format_percent(percent: float) -> str:
     return f"{percent:.1f}%"
 
 
-def format_star(star: int, percent: float) -> str:
-    """Format a (star, percent) pair as e.g. '3★ 25%'."""
-    return f"{star}★ {format_percent(percent)}"
+def format_rank(rank: str, proficiency: float = 0.0) -> str:
+    """Format a skill/affinity rank string cleanly (e.g., 'C Rank (40%)')."""
+    idx = rank_index(rank)
+    if idx == len(RANKS) - 1 and proficiency >= 100.0 - 1e-9:
+        return f"{RANKS[idx]} Rank (MAX)"
+    return f"{RANKS[idx]} Rank ({format_percent(proficiency)})"
 
 
-def format_units(units: float) -> str:
-    """Format raw base units as star + percent."""
-    star, pct = from_base_units(units)
-    return format_star(star, pct)
+def _advance_rank_proficiency(rank: str, proficiency: float, delta_percent: float) -> tuple[str, float, float, bool]:
+    """Advance proficiency within F..S ranks; returns `(new_rank, new_prof, gained, promoted)`."""
+    idx = rank_index(rank)
+    prof = max(0.0, min(100.0, float(proficiency)))
+    if delta_percent <= 0:
+        return (RANKS[idx], prof, 0.0, False)
+    if idx >= len(RANKS) - 1 and prof >= 100.0 - 1e-9:
+        return (RANKS[idx], 100.0, 0.0, False)
+
+    total = prof + float(delta_percent)
+    promoted = False
+    start_score = idx * 100.0 + prof
+    while total >= 100.0 - 1e-9 and idx < len(RANKS) - 1:
+        total -= 100.0
+        idx += 1
+        promoted = True
+    if idx >= len(RANKS) - 1:
+        total = min(100.0, total)
+    new_score = idx * 100.0 + total
+    return (RANKS[idx], max(0.0, total), max(0.0, new_score - start_score), promoted)
 
 
 @dataclass
@@ -98,70 +82,93 @@ class StatEntry:
     id: str
     name: str
     description: str
-    capacity_units: float = 0.0
+    value: int = 0
+    max_value: int = MAX_STAT_VALUE
+    pool_multiplier: int = 1
     current_units: float | None = None
     category: str = "fixed"        # "fixed", "class", or "hidden"
     unlocked: bool = True
-    star: int | None = None
-    proficiency: float | None = None
     training_hint: str = ""
+    rank_scaled: bool = False
+    rank: str = "F"
+    proficiency: float = 0.0
 
     def __post_init__(self) -> None:
-        if self.star is None or self.proficiency is None:
-            s, p = from_base_units(self.capacity_units)
-            self.star = s if self.star is None else self.star
-            self.proficiency = p if self.proficiency is None else self.proficiency
+        self.rank = RANKS[rank_index(self.rank)]
         self.proficiency = max(0.0, min(100.0, float(self.proficiency)))
-        self.capacity_units = to_base_units(self.star, self.proficiency)
+        if self.rank_scaled:
+            self._sync_value_from_rank()
+        else:
+            self.value = max(MIN_STAT_VALUE, min(self.max_value, int(round(self.value))))
+        if self.current_units is not None:
+            self.current_units = max(0.0, min(self.capacity_units, float(self.current_units)))
+
+    def _sync_value_from_rank(self) -> None:
+        """Compute clean numeric score (0..100) from F..S rank + proficiency %."""
+        if not self.unlocked:
+            self.value = 0
+            return
+        idx = rank_index(self.rank)
+        self.value = min(100, int(round(12 + idx * 13 + self.proficiency * 0.13)))
+
+    @property
+    def capacity_units(self) -> float:
+        """Battle pool / scalar capacity derived from `value` or affinity-like rank."""
+        if self.rank_scaled:
+            if not self.unlocked:
+                return 0.0
+            idx = rank_index(self.rank)
+            return float(self.pool_multiplier * (10.0 + idx * 10.0 + self.proficiency * 0.10))
+        return float(self.value * self.pool_multiplier)
+
+    @property
+    def proficiency_ratio(self) -> float:
+        return max(0.0, min(1.0, self.proficiency / 100.0))
 
     @property
     def is_pooled(self) -> bool:
         return self.current_units is not None
 
     @property
-    def star_and_percent(self) -> tuple[int, float]:
-        assert self.star is not None and self.proficiency is not None
-        return (self.star, self.proficiency)
-
-    @property
-    def current_star_and_percent(self) -> tuple[int, float]:
-        if self.current_units is None:
-            return self.star_and_percent
-        return from_base_units(self.current_units)
-
-    @property
-    def proficiency_ratio(self) -> float:
-        """Progress (0..1) within the current star toward the 100% upgrade threshold."""
-        assert self.proficiency is not None
-        return max(0.0, min(1.0, self.proficiency / 100.0))
-
-    @property
-    def remaining_to_upgrade(self) -> float:
-        """Percentage points remaining before this stat reaches 100% and awaits a quest."""
-        assert self.proficiency is not None
-        return max(0.0, 100.0 - self.proficiency)
-
-    @property
-    def is_upgrade_ready(self) -> bool:
-        """True when capped at 100% of current star and eligible for an upgrade quest."""
-        assert self.star is not None and self.proficiency is not None
-        return self.unlocked and self.proficiency >= 100.0 - 1e-9 and self.star < MAX_STARS
+    def value_ratio(self) -> float:
+        if self.rank_scaled:
+            return self.proficiency_ratio
+        if self.max_value <= 0:
+            return 0.0
+        return max(0.0, min(1.0, self.value / self.max_value))
 
     @property
     def is_maxed(self) -> bool:
-        assert self.star is not None and self.proficiency is not None
-        return self.star >= MAX_STARS and self.proficiency >= 100.0 - 1e-9
+        if self.rank_scaled:
+            return self.rank == "S" and self.proficiency >= 100.0 - 1e-9
+        return self.value >= self.max_value
+
+    def gain_proficiency(self, delta_percent: float) -> tuple[float, bool]:
+        """Advance F..S rank proficiency on rank-scaled class/hidden stats."""
+        if not self.rank_scaled or not self.unlocked:
+            return (0.0, False)
+        old_cap = self.capacity_units
+        new_rank, new_prof, gained, promoted = _advance_rank_proficiency(
+            self.rank, self.proficiency, delta_percent
+        )
+        self.rank = new_rank
+        self.proficiency = new_prof
+        self._sync_value_from_rank()
+        if self.current_units is not None and gained > 0:
+            headroom = max(0.0, self.capacity_units - old_cap)
+            self.current_units = min(self.capacity_units, self.current_units + headroom)
+        return (gained, promoted)
 
     @property
     def pool_ratio(self) -> float:
         if self.current_units is None:
-            return self.proficiency_ratio
-        if self.capacity_units <= 0:
+            return self.value_ratio
+        cap = self.capacity_units
+        if cap <= 0:
             return 0.0
-        return max(0.0, min(1.0, self.current_units / self.capacity_units))
+        return max(0.0, min(1.0, self.current_units / cap))
 
     def has_capacity(self, cost_units: float) -> bool:
-        """Natural gating: total capacity must be at least the action's cost."""
         return self.capacity_units + 1e-9 >= cost_units
 
     def can_afford(self, cost_units: float) -> bool:
@@ -172,7 +179,9 @@ class StatEntry:
         return self.current_units + 1e-9 >= cost_units
 
     def casts_available(self, cost_units: float) -> int:
-        if cost_units <= 0 or not self.has_capacity(cost_units):
+        if cost_units <= 0:
+            return 99
+        if not self.has_capacity(cost_units):
             return 0
         available = self.capacity_units if self.current_units is None else self.current_units
         return max(0, int((available + 1e-9) // cost_units))
@@ -187,45 +196,22 @@ class StatEntry:
     def restore(self, amount_units: float | None = None) -> None:
         if self.current_units is None:
             return
+        cap = self.capacity_units
         if amount_units is None:
-            self.current_units = self.capacity_units
+            self.current_units = cap
         else:
-            self.current_units = min(self.capacity_units, self.current_units + amount_units)
+            self.current_units = min(cap, self.current_units + amount_units)
 
-    def gain_proficiency(self, delta_percent: float) -> float:
-        """Raise proficiency within the current star, capping strictly at 100%.
-
-        Does NOT jump to the next star; an upgrade quest must call `upgrade_star()`.
-        Returns the actual percentage points gained.
-        """
-        assert self.star is not None and self.proficiency is not None
-        if not self.unlocked or delta_percent <= 0 or self.proficiency >= 100.0 - 1e-9:
-            return 0.0
-
-        old_cap = self.capacity_units
-        new_prof = min(100.0, self.proficiency + delta_percent)
-        gained = new_prof - self.proficiency
-        self.proficiency = new_prof
-        self.capacity_units = to_base_units(self.star, self.proficiency)
-
-        if self.current_units is not None:
-            headroom = max(0.0, self.capacity_units - old_cap)
-            self.current_units = min(self.capacity_units, self.current_units + headroom)
+    def increase(self, points: int = 1) -> int:
+        """Increase stat `value` up to `max_value` (100). Returns actual points added."""
+        if not self.unlocked or points <= 0 or self.value >= self.max_value:
+            return 0
+        new_val = min(self.max_value, self.value + int(points))
+        gained = new_val - self.value
+        self.value = new_val
+        if self.current_units is not None and gained > 0:
+            self.current_units = min(self.capacity_units, self.current_units + gained * self.pool_multiplier)
         return gained
-
-    def upgrade_star(self) -> bool:
-        """Promote to the next star after reaching 100% (used by upgrade quests)."""
-        if not self.is_upgrade_ready:
-            return False
-        assert self.star is not None
-        old_cap = self.capacity_units
-        self.star += 1
-        self.proficiency = 0.0
-        self.capacity_units = to_base_units(self.star, self.proficiency)
-        if self.current_units is not None:
-            headroom = max(0.0, self.capacity_units - old_cap)
-            self.current_units = min(self.capacity_units, self.current_units + headroom)
-        return True
 
 
 @dataclass
@@ -234,16 +220,39 @@ class AffinityEntry:
     name: str
     identity: str
     color: tuple[int, int, int]
-    units: float = 0.0
+    rank: str = "F"
+    proficiency: float = 0.0
     opposing: str | None = None
     is_primary: bool = False
     is_fusion: bool = False
     ingredients: tuple[str, ...] = ()
     unlocked: bool = True
 
+    def __post_init__(self) -> None:
+        self.rank = RANKS[rank_index(self.rank)]
+        self.proficiency = max(0.0, min(100.0, float(self.proficiency)))
+
     @property
-    def star_and_percent(self) -> tuple[int, float]:
-        return from_base_units(self.units)
+    def is_trained(self) -> bool:
+        return self.is_primary or self.rank != "F" or self.proficiency > 0.0
+
+    @property
+    def rank_score(self) -> float:
+        return rank_index(self.rank) * 100.0 + self.proficiency
+
+    @property
+    def proficiency_ratio(self) -> float:
+        return max(0.0, min(1.0, self.proficiency / 100.0))
+
+    def gain_proficiency(self, delta_percent: float) -> tuple[float, bool]:
+        if not self.unlocked:
+            return (0.0, False)
+        new_rank, new_prof, gained, promoted = _advance_rank_proficiency(
+            self.rank, self.proficiency, delta_percent
+        )
+        self.rank = new_rank
+        self.proficiency = new_prof
+        return (gained, promoted)
 
 
 @dataclass
@@ -252,21 +261,45 @@ class SkillEntry:
     name: str
     base_action: str
     cost_stat: str
-    cost_star: int
-    cost_percent: float
+    cost: float
     affinity: str | None
     modifiers: tuple[str, ...]
     description: str
+    rank: str = "F"
+    proficiency: float = 0.0
+    sp_cost: int = 0
+    min_rank: str | None = None
     pattern: str | None = None
     range_override: int | None = None
 
-    @property
-    def cost_units(self) -> float:
-        return to_base_units(self.cost_star, self.cost_percent)
+    def __post_init__(self) -> None:
+        self.rank = RANKS[rank_index(self.rank)]
+        self.proficiency = max(0.0, min(100.0, float(self.proficiency)))
+        if int(self.sp_cost) <= 0:
+            self.sp_cost = max(1, min(5, int(round(max(10.0, float(self.cost)) / 10.0))))
+        else:
+            self.sp_cost = max(1, int(self.sp_cost))
 
     @property
-    def cost_label(self) -> str:
-        return format_star(self.cost_star, self.cost_percent)
+    def cost_units(self) -> float:
+        return float(self.cost)
+
+    @property
+    def rank_multiplier(self) -> float:
+        """Damage/effect scalar from skill rank (F=1.00 .. S=1.72)."""
+        return 1.0 + 0.12 * rank_index(self.rank)
+
+    @property
+    def proficiency_ratio(self) -> float:
+        return max(0.0, min(1.0, self.proficiency / 100.0))
+
+    def gain_proficiency(self, delta_percent: float) -> tuple[float, bool]:
+        new_rank, new_prof, gained, promoted = _advance_rank_proficiency(
+            self.rank, self.proficiency, delta_percent
+        )
+        self.rank = new_rank
+        self.proficiency = new_prof
+        return (gained, promoted)
 
 
 @dataclass(frozen=True)
@@ -275,16 +308,20 @@ class SkillAvailability:
     affordable: bool
     casts_possible: int
     stat_name: str
+    min_rank: str | None = None
+    sp_cost: int = 1
 
 
 @dataclass(frozen=True)
 class LevelUpResult:
     new_level: int
-    stat_gains: dict[str, float]
+    points_gained: int
 
 
 def xp_for_level(level: int) -> int:
-    """XP required to advance from `level` to `level + 1`."""
+    """XP required to advance from `level` to `level + 1` (0 at max Lv 100)."""
+    if level >= MAX_LEVEL:
+        return 0
     return 100 + max(0, level - 1) * 50
 
 
@@ -319,21 +356,6 @@ def list_classes(data_dir: Path = DATA_DIR) -> list[ClassSummary]:
     return result
 
 
-def _roll_star_and_percent(lo: dict, hi: dict, rng: random.Random) -> tuple[int, float]:
-    """Roll a clean (star, percent) uniformly in base units between `lo` and `hi`."""
-    min_u = to_base_units(lo["star"], lo["percent"])
-    max_u = to_base_units(hi["star"], hi["percent"])
-    raw = rng.uniform(min_u, max_u)
-    star, pct = from_base_units(raw)
-    clean_pct = float(max(1, min(100, round(pct))))
-    return (star, clean_pct)
-
-
-def _roll_units(lo: dict, hi: dict, rng: random.Random) -> float:
-    star, pct = _roll_star_and_percent(lo, hi, rng)
-    return to_base_units(star, pct)
-
-
 @dataclass
 class CharacterSheet:
     name: str
@@ -343,6 +365,7 @@ class CharacterSheet:
     leans_on: tuple[str, ...]
     primary_affinity: str
     gender: str = "male"
+    move_range: int = 3
     fixed_stats: list[StatEntry] = field(default_factory=list)
     class_stats: list[StatEntry] = field(default_factory=list)
     hidden_stats: list[StatEntry] = field(default_factory=list)
@@ -352,7 +375,12 @@ class CharacterSheet:
     condition: str = "Ready"
     level: int = 1
     xp: int = 0
-    pending_training: dict[str, float] = field(default_factory=dict)
+    stat_points: int = 0
+
+    def __post_init__(self) -> None:
+        self.level = max(1, min(MAX_LEVEL, int(self.level)))
+        if self.level >= MAX_LEVEL:
+            self.xp = 0
 
     @property
     def xp_to_next_level(self) -> int:
@@ -360,8 +388,18 @@ class CharacterSheet:
 
     @property
     def xp_ratio(self) -> float:
+        if self.level >= MAX_LEVEL:
+            return 1.0
         req = self.xp_to_next_level
         return max(0.0, min(1.0, self.xp / req)) if req > 0 else 1.0
+
+    @property
+    def crit_chance(self) -> float:
+        """Critical hit chance in percent (0..100%) driven by the Luck stat."""
+        luck = self.get_stat("luck")
+        if luck is None:
+            return 0.0
+        return float(max(0, min(100, luck.value)))
 
     def all_stats(self, include_locked: bool = False) -> list[StatEntry]:
         stats = list(self.fixed_stats) + list(self.class_stats)
@@ -371,11 +409,9 @@ class CharacterSheet:
         return stats
 
     def visible_stats(self) -> list[StatEntry]:
-        """Fixed + class stats + unlocked hidden stats (locked ones stay hidden)."""
         return self.all_stats(include_locked=False)
 
     def visible_affinities(self) -> list[AffinityEntry]:
-        """Base affinities + unlocked fusion affinities."""
         visible = list(self.affinities)
         visible.extend(a for a in self.fusion_affinities if a.unlocked)
         return visible
@@ -392,89 +428,88 @@ class CharacterSheet:
                 return aff
         return None
 
-    def skill_status(self, skill: SkillEntry) -> SkillAvailability:
-        stat = self.get_stat(skill.cost_stat)
+    def resolve_skill_cost_stat(self, skill: SkillEntry) -> StatEntry | None:
+        """Resolve which stat entry pays for `skill` (`class` maps to primary class stat)."""
+        if skill.cost_stat == "none":
+            return None
+        if skill.cost_stat == "class":
+            return self.class_stats[0] if self.class_stats else None
+        return self.get_stat(skill.cost_stat)
+
+    def skill_status(self, skill: SkillEntry, current_sp: int | None = None) -> SkillAvailability:
+        sp_req = max(1, int(skill.sp_cost))
+        if skill.cost_stat == "none" or (skill.cost <= 0 and not skill.min_rank):
+            affordable = True if current_sp is None else (current_sp >= sp_req)
+            return SkillAvailability(
+                gated=False,
+                affordable=affordable,
+                casts_possible=(99 if current_sp is None else current_sp // sp_req),
+                stat_name="SP",
+                min_rank=None,
+                sp_cost=sp_req,
+            )
+        stat = self.resolve_skill_cost_stat(skill)
         if stat is None:
             return SkillAvailability(
                 gated=True, affordable=False, casts_possible=0,
-                stat_name=skill.cost_stat.title(),
+                stat_name=skill.cost_stat.title(), min_rank=skill.min_rank, sp_cost=sp_req,
             )
-        cost = skill.cost_units
+        rank_locked = False
+        if skill.min_rank:
+            if stat.rank_scaled:
+                rank_locked = rank_index(stat.rank) < rank_index(skill.min_rank)
+            else:
+                rank_locked = stat.value < rank_index(skill.min_rank) * 15
+        gated = rank_locked
+        if current_sp is None:
+            affordable = (not gated) and stat.can_afford(skill.cost_units)
+            casts = 0 if gated else stat.casts_available(skill.cost_units)
+        else:
+            affordable = (not gated) and (current_sp >= sp_req)
+            casts = 0 if gated else (current_sp // sp_req)
         return SkillAvailability(
-            gated=not stat.has_capacity(cost),
-            affordable=stat.can_afford(cost),
-            casts_possible=stat.casts_available(cost),
+            gated=gated,
+            affordable=affordable,
+            casts_possible=casts,
             stat_name=stat.name,
+            min_rank=skill.min_rank,
+            sp_cost=sp_req,
         )
 
-    # -- Stat proficiency & level-up progression ------------------------------
-    def gain_stat_proficiency(self, stat_id: str, delta_percent: float) -> float:
-        stat = self.get_stat(stat_id)
-        if stat is None:
-            return 0.0
-        return stat.gain_proficiency(delta_percent)
-
-    def upgrade_stat_star(self, stat_id: str) -> bool:
-        """Promote a stat to the next star (to be invoked by stat upgrade quests)."""
-        stat = self.get_stat(stat_id)
-        if stat is None:
-            return False
-        return stat.upgrade_star()
-
-    def _queue_training(
-        self,
-        stat_id: str,
-        effort_units: float,
-        scale: float = 4.0,
-        min_weight: float = 0.5,
-        max_weight: float = 10.0,
-    ) -> float:
-        """Record battle usage so the stat grows when the character levels up."""
-        stat = self.get_stat(stat_id)
-        if stat is None or stat.proficiency is None or stat.proficiency >= 100.0 - 1e-9:
-            return 0.0
-        ratio = effort_units / max(stat.capacity_units, 1e-6)
-        weight = max(min_weight, min(max_weight, ratio * scale))
-        self.pending_training[stat_id] = self.pending_training.get(stat_id, 0.0) + weight
-        return weight
-
+    # -- XP, Level-Up & Manual Stat Point Allocation -------------------------
     def gain_xp(self, amount: int) -> list[LevelUpResult]:
-        """Add battle XP and apply stat growth only when leveling up."""
-        if amount <= 0:
+        """Add battle XP. Each level up (up to Lv 100) grants +3 Stat Points."""
+        if amount <= 0 or self.level >= MAX_LEVEL:
             return []
         self.xp += int(amount)
         level_ups: list[LevelUpResult] = []
-        while self.xp >= self.xp_to_next_level:
-            self.xp -= self.xp_to_next_level
+        while self.level < MAX_LEVEL:
+            req = self.xp_to_next_level
+            if req <= 0 or self.xp < req:
+                break
+            self.xp -= req
             self.level += 1
-            gains = self._apply_level_up_growth()
-            level_ups.append(LevelUpResult(new_level=self.level, stat_gains=gains))
+            self.stat_points += STAT_POINTS_PER_LEVEL
+            level_ups.append(LevelUpResult(new_level=self.level, points_gained=STAT_POINTS_PER_LEVEL))
+        if self.level >= MAX_LEVEL:
+            self.level = MAX_LEVEL
+            self.xp = 0
         return level_ups
 
-    def _apply_level_up_growth(self) -> dict[str, float]:
-        weights = {
-            sid: w for sid, w in self.pending_training.items()
-            if w > 0 and (st := self.get_stat(sid)) is not None and not st.is_upgrade_ready and not st.is_maxed
-        }
-        if not weights:
-            # Fallback if a level-up occurred without recorded battle actions
-            fallback_ids = [s.lower() for s in self.leans_on] + ["hp", "stamina"]
-            for sid in fallback_ids:
-                st = self.get_stat(sid)
-                if st is not None and not st.is_upgrade_ready and not st.is_maxed:
-                    weights[sid] = weights.get(sid, 0.0) + 1.0
-
-        total_w = sum(weights.values())
-        gains: dict[str, float] = {}
-        if total_w > 0:
-            level_budget = 14.0
-            for sid, w in weights.items():
-                delta = max(1.0, min(10.0, (w / total_w) * level_budget))
-                actual = self.gain_stat_proficiency(sid, delta)
-                if actual > 0:
-                    gains[sid] = actual
-        self.pending_training.clear()
-        return gains
+    def allocate_stat_point(self, stat_id: str, points: int = 1) -> bool:
+        """Spend `points` Stat Points to raise a 0-100 fixed stat (not rank-scaled class stats)."""
+        if points <= 0 or self.stat_points < points:
+            return False
+        stat = self.get_stat(stat_id)
+        if stat is None or not stat.unlocked or stat.rank_scaled or stat.value >= stat.max_value:
+            return False
+        gained = stat.increase(points)
+        if gained <= 0:
+            return False
+        self.stat_points -= gained
+        if stat.id == "hp":
+            self._refresh_condition()
+        return True
 
     def _refresh_condition(self) -> None:
         hp = self.get_stat("hp")
@@ -488,128 +523,52 @@ class CharacterSheet:
         else:
             self.condition = "Ready"
 
-    def record_damage_taken(
-        self,
-        damage_units: float,
-        mitigated_units: float = 0.0,
-    ) -> dict[str, float]:
-        """Taking hits consumes HP and queues HP + Defence growth for level-up."""
-        if damage_units <= 0 and mitigated_units <= 0:
-            return {}
+    def record_damage_taken(self, damage_units: float) -> None:
+        """Apply HP loss and refresh character condition (does NOT auto-raise stats)."""
+        if damage_units <= 0:
+            return
         hp = self.get_stat("hp")
-        if hp is not None and hp.current_units is not None and damage_units > 0:
+        if hp is not None and hp.current_units is not None:
             hp.current_units = max(0.0, hp.current_units - damage_units)
         self._refresh_condition()
 
-        queued: dict[str, float] = {}
-        if damage_units > 0:
-            w_hp = self._queue_training("hp", damage_units, scale=5.0)
-            if w_hp > 0:
-                queued["hp"] = w_hp
-        w_def = self._queue_training(
-            "defence", damage_units + mitigated_units * 1.5, scale=5.0
-        )
-        if w_def > 0:
-            queued["defence"] = w_def
-        return queued
+    def spend_skill_cost(self, skill: SkillEntry) -> bool:
+        if skill.cost_stat == "none" or skill.cost_units <= 0:
+            return True
+        stat = self.resolve_skill_cost_stat(skill)
+        if stat is None:
+            return False
+        return stat.spend(skill.cost_units)
 
-    def record_physical_attack(
+    def skill_mastery_speed(self, skill: SkillEntry | None = None) -> float:
+        """Multiplier for how fast skills gain proficiency from Mana/Rage/Stealth/Focus/Aura."""
+        stat = self.resolve_skill_cost_stat(skill) if skill is not None else None
+        if stat is None and self.class_stats:
+            stat = self.class_stats[0]
+        if stat is None:
+            return 1.0
+        return 1.0 + 0.15 * rank_index(stat.rank) + 0.001 * stat.proficiency
+
+    def record_skill_mastery(
         self,
-        stamina_cost_units: float,
-        damage_dealt_units: float | None = None,
-    ) -> dict[str, float]:
-        """Physical attacks spend Stamina and queue Might + Stamina growth for level-up."""
-        stamina = self.get_stat("stamina")
-        if stamina is not None and stamina_cost_units > 0:
-            if not stamina.spend(stamina_cost_units):
-                return {}
-
-        queued: dict[str, float] = {}
-        might = self.get_stat("might")
-        effort = (
-            damage_dealt_units
-            if damage_dealt_units is not None
-            else (might.capacity_units * 0.25 if might else stamina_cost_units)
-        )
-        w_might = self._queue_training("might", effort, scale=4.5)
-        if w_might > 0:
-            queued["might"] = w_might
-        w_sta = self._queue_training("stamina", max(stamina_cost_units, 0.1), scale=5.0)
-        if w_sta > 0:
-            queued["stamina"] = w_sta
-        return queued
-
-    def record_special_attack(
-        self,
-        cost_stat_id: str,
-        cost_units: float = 0.0,
-        power_units: float | None = None,
-    ) -> dict[str, float]:
-        """Class/special attacks spend pool and queue class stat + Sense growth."""
-        pool = self.get_stat(cost_stat_id)
-        if pool is None:
-            return {}
-        if cost_units > 0 and not pool.spend(cost_units):
-            return {}
-
-        queued: dict[str, float] = {}
-        w_cls = self._queue_training(
-            cost_stat_id, max(cost_units, pool.capacity_units * 0.1), scale=5.0
-        )
-        if w_cls > 0:
-            queued[cost_stat_id] = w_cls
-        sense = self.get_stat("sense")
-        effort = power_units if power_units is not None else (sense.capacity_units * 0.15 if sense else 1.0)
-        w_sense = self._queue_training("sense", effort, scale=2.5, max_weight=4.0)
-        if w_sense > 0:
-            queued["sense"] = w_sense
-        return queued
-
-    def record_dodge(self, threat_units: float | None = None) -> dict[str, float]:
-        """Evading attacks queues Agility growth for level-up."""
-        agility = self.get_stat("agility")
-        effort = threat_units if threat_units is not None else (agility.capacity_units * 0.25 if agility else 1.0)
-        w_agi = self._queue_training("agility", effort, scale=4.5)
-        return {"agility": w_agi} if w_agi > 0 else {}
-
-    def record_board_move(self, stamina_cost_units: float) -> dict[str, float]:
-        """Board battle movement costs Stamina and queues Stamina growth for level-up."""
-        stamina = self.get_stat("stamina")
-        if stamina is None or stamina_cost_units <= 0:
-            return {}
-        if not stamina.spend(stamina_cost_units):
-            return {}
-        w_sta = self._queue_training("stamina", stamina_cost_units, scale=12.0, min_weight=0.5)
-        return {"stamina": w_sta} if w_sta > 0 else {}
-
-    def record_sense_use(self, difficulty_units: float | None = None) -> dict[str, float]:
-        """Spotting traps, weaknesses, or hidden clues queues Sense growth."""
-        sense = self.get_stat("sense")
-        effort = difficulty_units if difficulty_units is not None else (sense.capacity_units * 0.25 if sense else 1.0)
-        w_sense = self._queue_training("sense", effort, scale=4.5)
-        return {"sense": w_sense} if w_sense > 0 else {}
-
-    def record_guard(self, brace_units: float = 10.0) -> dict[str, float]:
-        """Guarding queues Defence (and Guard class stat if present) for level-up."""
-        queued: dict[str, float] = {}
-        w_def = self._queue_training("defence", brace_units, scale=4.5)
-        if w_def > 0:
-            queued["defence"] = w_def
-        if self.get_stat("guard") is not None:
-            w_guard = self._queue_training("guard", brace_units, scale=4.5)
-            if w_guard > 0:
-                queued["guard"] = w_guard
-        return queued
-
-    def record_class_action(self, cost_stat_id: str, cost_units: float) -> dict[str, float]:
-        """Using class-specific abilities queues growth for that class stat."""
-        pool = self.get_stat(cost_stat_id)
-        if pool is None:
-            return {}
-        if cost_units > 0 and not pool.spend(cost_units):
-            return {}
-        w = self._queue_training(cost_stat_id, max(cost_units, pool.capacity_units * 0.1), scale=5.0)
-        return {cost_stat_id: w} if w > 0 else {}
+        skill: SkillEntry,
+        skill_gain: float = 15.0,
+        affinity_gain: float = 12.0,
+        class_stat_gain: float = 14.0,
+    ) -> tuple[bool, bool, bool]:
+        """Advance F-S rank proficiency for `skill` (boosted by class stat), `affinity`, and class stat."""
+        speed = self.skill_mastery_speed(skill)
+        _, skill_prom = skill.gain_proficiency(skill_gain * speed)
+        aff_prom = False
+        if skill.affinity:
+            aff = self.get_affinity(skill.affinity)
+            if aff is not None:
+                _, aff_prom = aff.gain_proficiency(affinity_gain)
+        cstat_prom = False
+        cstat = self.resolve_skill_cost_stat(skill)
+        if cstat is not None and cstat.rank_scaled:
+            _, cstat_prom = cstat.gain_proficiency(class_stat_gain)
+        return (skill_prom, aff_prom, cstat_prom)
 
     def unlock_hidden_stat(self, stat_id: str) -> bool:
         for stat in self.hidden_stats:
@@ -617,21 +576,25 @@ class CharacterSheet:
                 if stat.unlocked:
                     return False
                 stat.unlocked = True
-                stat.star = 1
+                stat.rank = "F"
                 stat.proficiency = 0.0
-                stat.capacity_units = to_base_units(1, 0.0)
-                if stat.is_pooled:
+                if stat.rank_scaled:
+                    stat._sync_value_from_rank()
+                else:
+                    stat.value = max(1, stat.value)
+                if stat.pool_multiplier > 1 or stat.current_units is not None:
                     stat.current_units = stat.capacity_units
                 return True
         return False
 
-    def unlock_fusion(self, fusion_id: str) -> bool:
+    def unlock_fusion(self, fusion_id: str, rank: str = "F", proficiency: float = 0.0) -> bool:
         for fusion in self.fusion_affinities:
             if fusion.id == fusion_id:
                 if fusion.unlocked:
                     return False
                 fusion.unlocked = True
-                fusion.units = max(fusion.units, to_base_units(1, 0.0))
+                fusion.rank = RANKS[rank_index(rank)]
+                fusion.proficiency = max(0.0, min(100.0, float(proficiency)))
                 return True
         return False
 
@@ -657,7 +620,7 @@ class CharacterSheet:
         rng: random.Random | None = None,
         data_dir: Path = DATA_DIR,
     ) -> "CharacterSheet":
-        """Create a character with role-weighted random stats and affinities."""
+        """Create a character with role-weighted random 0-100 stats and ranked affinities."""
         return cls._build(
             class_id=class_id, name=name, gender=gender,
             rng=rng or random.Random(), data_dir=data_dir,
@@ -688,62 +651,70 @@ class CharacterSheet:
         for sdef in classes_data["fixed_stat_definitions"]:
             sid = sdef["id"]
             if rng is not None and sid in stat_ranges:
-                star, pct = _roll_star_and_percent(stat_ranges[sid]["min"], stat_ranges[sid]["max"], rng)
+                val = rng.randint(stat_ranges[sid]["min"], stat_ranges[sid]["max"])
             else:
-                init = class_cfg["starting_stats"][sid]
-                star, pct = init["star"], float(init["percent"])
-            cap = to_base_units(star, pct)
+                val = int(class_cfg["starting_stats"][sid])
+            mult = int(sdef.get("pool_multiplier", 10 if sdef["pooled"] else 1))
+            cap = float(val * mult)
             fixed_stats.append(
                 StatEntry(
                     id=sid,
                     name=sdef["name"],
                     description=sdef["description"],
-                    capacity_units=cap,
+                    value=val,
+                    pool_multiplier=mult,
                     current_units=cap if sdef["pooled"] else None,
                     category="fixed",
                     unlocked=True,
-                    star=star,
-                    proficiency=pct,
                     training_hint=sdef.get("training_hint", ""),
                 )
             )
 
         class_stats: list[StatEntry] = []
         for cdef in class_cfg["class_stats"]:
-            if rng is not None and "min" in cdef and "max" in cdef:
-                star, pct = _roll_star_and_percent(cdef["min"], cdef["max"], rng)
+            if rng is not None and "min_rank" in cdef and "max_rank" in cdef:
+                lo_i = rank_index(cdef["min_rank"])
+                hi_i = rank_index(cdef["max_rank"])
+                rk = RANKS[rng.randint(min(lo_i, hi_i), max(lo_i, hi_i))]
+                pct = float(rng.randint(10, 75))
             else:
-                star, pct = cdef["star"], float(cdef["percent"])
-            cap = to_base_units(star, pct)
-            class_stats.append(
-                StatEntry(
-                    id=cdef["id"],
-                    name=cdef["name"],
-                    description=cdef["description"],
-                    capacity_units=cap,
-                    current_units=cap if cdef["pooled"] else None,
-                    category="class",
-                    unlocked=True,
-                    star=star,
-                    proficiency=pct,
-                    training_hint=cdef.get("training_hint", ""),
-                )
+                rk = cdef.get("rank", "F")
+                pct = float(cdef.get("percent", 0.0))
+            mult = int(cdef.get("pool_multiplier", 10 if cdef["pooled"] else 1))
+            entry = StatEntry(
+                id=cdef["id"],
+                name=cdef["name"],
+                description=cdef["description"],
+                pool_multiplier=mult,
+                current_units=1.0 if cdef["pooled"] else None,
+                category="class",
+                unlocked=True,
+                training_hint=cdef.get("training_hint", ""),
+                rank_scaled=True,
+                rank=rk,
+                proficiency=pct,
             )
+            if entry.is_pooled:
+                entry.current_units = entry.capacity_units
+            class_stats.append(entry)
 
         hidden_stats: list[StatEntry] = []
         for hdef in class_cfg["hidden_stats"]:
+            mult = int(hdef.get("pool_multiplier", 10 if hdef["pooled"] else 1))
             hidden_stats.append(
                 StatEntry(
                     id=hdef["id"],
                     name=hdef["name"],
                     description=hdef["description"],
-                    capacity_units=0.0,
+                    value=0,
+                    pool_multiplier=mult,
                     current_units=0.0 if hdef["pooled"] else None,
                     category="hidden",
                     unlocked=False,
-                    star=0,
-                    proficiency=0.0,
                     training_hint=hdef.get("training_hint", ""),
+                    rank_scaled=True,
+                    rank="F",
+                    proficiency=0.0,
                 )
             )
 
@@ -755,35 +726,32 @@ class CharacterSheet:
                 for aid in all_base_ids
             ]
             primary_aff = rng.choices(all_base_ids, weights=weights, k=1)[0]
-            start_affs: dict[str, float] = {
-                primary_aff: _roll_units({"star": 2, "percent": 8}, {"star": 2, "percent": 25}, rng)
+            start_affs: dict[str, tuple[str, float]] = {
+                primary_aff: (rng.choice(["D", "C"]), float(rng.randint(10, 60)))
             }
             others = [aid for aid in all_base_ids if aid != primary_aff]
-            sec_count = rng.choice([1, 2])
-            for sec_id in rng.sample(others, k=sec_count):
-                start_affs[sec_id] = _roll_units(
-                    {"star": 1, "percent": 20}, {"star": 1, "percent": 75}, rng
-                )
+            for sec_id in rng.sample(others, k=rng.choice([1, 2])):
+                start_affs[sec_id] = ("F", float(rng.randint(20, 75)))
         else:
             primary_aff = class_cfg["primary_affinity"]
             start_affs = {
-                aid: to_base_units(vals["star"], vals["percent"])
+                aid: (vals["rank"], float(vals["percent"]))
                 for aid, vals in class_cfg.get("starting_affinities", {}).items()
             }
 
         affinities: list[AffinityEntry] = []
         for adef in affinities_data["base"]:
-            units = start_affs.get(adef["id"], 0.0)
+            rk, pct = start_affs.get(adef["id"], ("F", 0.0))
             affinities.append(
                 AffinityEntry(
                     id=adef["id"],
                     name=adef["name"],
                     identity=adef["identity"],
                     color=tuple(adef["color"]),
-                    units=units,
+                    rank=rk,
+                    proficiency=pct,
                     opposing=adef.get("opposing"),
                     is_primary=(adef["id"] == primary_aff),
-                    is_fusion=False,
                     unlocked=True,
                 )
             )
@@ -796,7 +764,8 @@ class CharacterSheet:
                     name=fdef["name"],
                     identity=fdef["identity"],
                     color=tuple(fdef["color"]),
-                    units=0.0,
+                    rank="F",
+                    proficiency=0.0,
                     is_fusion=True,
                     ingredients=tuple(fdef["ingredients"]),
                     unlocked=False,
@@ -812,8 +781,11 @@ class CharacterSheet:
                     name=sk["name"],
                     base_action=sk["base_action"],
                     cost_stat=sk["cost_stat"],
-                    cost_star=sk["cost_star"],
-                    cost_percent=sk["cost_percent"],
+                    cost=float(sk.get("cost", 0)),
+                    sp_cost=int(sk.get("sp_cost", 0)),
+                    rank=sk.get("rank", "F"),
+                    proficiency=float(sk.get("proficiency", 0.0)),
+                    min_rank=sk.get("min_rank"),
                     affinity=sk.get("affinity"),
                     modifiers=tuple(sk.get("modifiers", ())),
                     description=sk["description"],
@@ -830,6 +802,7 @@ class CharacterSheet:
             leans_on=tuple(class_cfg.get("leans_on", ())),
             primary_affinity=primary_aff,
             gender=norm_gender,
+            move_range=int(class_cfg.get("move_range", 3)),
             fixed_stats=fixed_stats,
             class_stats=class_stats,
             hidden_stats=hidden_stats,

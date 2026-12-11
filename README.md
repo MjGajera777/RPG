@@ -36,7 +36,8 @@ A top-down, turn-based RPG (work in progress). See [GUIDEBOOK.md](GUIDEBOOK.md) 
     rpg/status.py            avatar class, 5-star stats, random role rolls, affinities, skills
     rpg/status_ui.py         modal status window overlay
     rpg/battle.py            board turn-based battle engine (no drawing)
-    rpg/battle_ui.py         board battle screen and training dummy UI
+    rpg/render3d.py          software 3D camera, lighting, and 3D chess-piece meshes
+    rpg/battle_ui.py         3D chess-arena battle screen and strategy placement UI
     rpg/menus.py             main menu, avatar gender selection, and class selection (disabled during testing)
     rpg/render.py            drawing the map, player and text
     rpg/game.py              window, input and the main loop

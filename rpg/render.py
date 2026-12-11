@@ -42,15 +42,15 @@ def draw_text(surface: pygame.Surface, font: pygame.font.Font, text: str,
 def draw_hud(surface: pygame.Surface, font: pygame.font.Font, world: TileMap,
              player: Player, fps: float, debug: bool,
              status_open: bool = False, prompt: str | None = None) -> None:
-    label = font.render(world.name, True, (255, 255, 255))
-    box = pygame.Surface((label.get_width() + 16, label.get_height() + 8),
-                         pygame.SRCALPHA)
-    box.fill((0, 0, 0, 140))
-    surface.blit(box, (8, 8))
-    surface.blit(label, (16, 12))
-
     if not status_open:
-        hint = font.render(f"[F2] {player.status.class_name}   [Tab] Status", True, (230, 236, 250))
+        label = font.render(world.name, True, (255, 255, 255))
+        box = pygame.Surface((label.get_width() + 16, label.get_height() + 8),
+                             pygame.SRCALPHA)
+        box.fill((0, 0, 0, 140))
+        surface.blit(box, (8, 8))
+        surface.blit(label, (16, 12))
+
+        hint = font.render(f"[F2] {player.status.class_name}   [Tab / M] Menu", True, (230, 236, 250))
         hbox = pygame.Surface((hint.get_width() + 16, hint.get_height() + 8),
                               pygame.SRCALPHA)
         hbox.fill((0, 0, 0, 140))
