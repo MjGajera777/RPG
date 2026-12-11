@@ -1,0 +1,75 @@
+{
+  "base": [
+    {
+      "id": "Fire",
+      "name": "Fire",
+      "opposing": "Water",
+      "color": [235, 95, 58],
+      "identity": "Burn over time, high burst."
+    },
+    {
+      "id": "Water",
+      "name": "Water",
+      "opposing": "Fire",
+      "color": [72, 155, 235],
+      "identity": "Control, slow, healing."
+    },
+    {
+      "id": "Earth",
+      "name": "Earth",
+      "opposing": "Air",
+      "color": [172, 132, 76],
+      "identity": "Defence, durability."
+    },
+    {
+      "id": "Air",
+      "name": "Air",
+      "opposing": "Earth",
+      "color": [132, 218, 192],
+      "identity": "Speed, repositioning."
+    },
+    {
+      "id": "Light",
+      "name": "Light",
+      "opposing": "Dark",
+      "color": [248, 224, 120],
+      "identity": "Support, cleansing, revealing."
+    },
+    {
+      "id": "Dark",
+      "name": "Dark",
+      "opposing": "Light",
+      "color": [156, 108, 214],
+      "identity": "Draining, debuffs, stealth."
+    }
+  ],
+  "fusions": [
+    {
+      "id": "Ice",
+      "name": "Ice",
+      "tier": "Dual",
+      "ingredients": ["Water", "Air"],
+      "required_stars": 3,
+      "color": [150, 228, 250],
+      "identity": "Freezing and strong crowd control."
+    },
+    {
+      "id": "Lava",
+      "name": "Lava",
+      "tier": "Dual",
+      "ingredients": ["Fire", "Earth"],
+      "required_stars": 3,
+      "color": [242, 128, 48],
+      "identity": "Burning plus armour breaking."
+    },
+    {
+      "id": "Steam",
+      "name": "Steam",
+      "tier": "Dual",
+      "ingredients": ["Fire", "Water"],
+      "required_stars": 4,
+      "color": [205, 220, 232],
+      "identity": "Scalding area damage that lowers enemy accuracy."
+    }
+  ]
+}

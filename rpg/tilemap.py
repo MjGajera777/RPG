@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 # Tiles the player cannot walk onto.
-SOLID_TILES = {"water", "tree", "wall", "window", "roof"}
+SOLID_TILES = {"water", "tree", "wall", "window", "roof", "dummy", "monster"}
 
 
 class TileMap:

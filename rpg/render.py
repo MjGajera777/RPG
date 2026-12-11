@@ -40,13 +40,34 @@ def draw_text(surface: pygame.Surface, font: pygame.font.Font, text: str,
 
 
 def draw_hud(surface: pygame.Surface, font: pygame.font.Font, world: TileMap,
-             player: Player, fps: float, debug: bool) -> None:
+             player: Player, fps: float, debug: bool,
+             status_open: bool = False, prompt: str | None = None) -> None:
     label = font.render(world.name, True, (255, 255, 255))
     box = pygame.Surface((label.get_width() + 16, label.get_height() + 8),
                          pygame.SRCALPHA)
     box.fill((0, 0, 0, 140))
     surface.blit(box, (8, 8))
     surface.blit(label, (16, 12))
+
+    if not status_open:
+        hint = font.render(f"[F2] {player.status.class_name}   [Tab] Status", True, (230, 236, 250))
+        hbox = pygame.Surface((hint.get_width() + 16, hint.get_height() + 8),
+                              pygame.SRCALPHA)
+        hbox.fill((0, 0, 0, 140))
+        hx = VIEW_W - hbox.get_width() - 8
+        surface.blit(hbox, (hx, 8))
+        surface.blit(hint, (hx + 8, 12))
+
+        if prompt:
+            p_lbl = font.render(prompt, True, (248, 224, 120))
+            pbox = pygame.Surface((p_lbl.get_width() + 20, p_lbl.get_height() + 10),
+                                  pygame.SRCALPHA)
+            pbox.fill((0, 0, 0, 170))
+            px = (VIEW_W - pbox.get_width()) // 2
+            py = VIEW_H - pbox.get_height() - 12
+            surface.blit(pbox, (px, py))
+            surface.blit(p_lbl, (px + 10, py + 5))
+
     if debug:
         draw_text(surface, font,
                   f"tile ({player.tile_x}, {player.tile_y})  "

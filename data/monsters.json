@@ -1,0 +1,44 @@
+{
+  "default_monster": "goblin_raider",
+  "monsters": {
+    "goblin_raider": {
+      "name": "Goblin Raider",
+      "role": "Feral Skirmisher",
+      "primary_affinity": "Earth",
+      "xp_reward": 85,
+      "stats": {
+        "hp": {"star": 1, "percent": 15},
+        "might": {"star": 0, "percent": 72},
+        "agility": {"star": 0, "percent": 85},
+        "defence": {"star": 0, "percent": 45},
+        "sense": {"star": 0, "percent": 50},
+        "stamina": {"star": 1, "percent": 10}
+      },
+      "skills": [
+        "claw_swipe",
+        "rock_toss",
+        "feral_lunge",
+        "monster_roar"
+      ]
+    },
+    "goblin_slinger": {
+      "name": "Goblin Slinger",
+      "role": "Ranged Thrower",
+      "primary_affinity": "Fire",
+      "xp_reward": 65,
+      "stats": {
+        "hp": {"star": 0, "percent": 85},
+        "might": {"star": 0, "percent": 65},
+        "agility": {"star": 1, "percent": 5},
+        "defence": {"star": 0, "percent": 35},
+        "sense": {"star": 0, "percent": 75},
+        "stamina": {"star": 1, "percent": 10}
+      },
+      "skills": [
+        "rock_toss",
+        "claw_swipe",
+        "monster_roar"
+      ]
+    }
+  }
+}

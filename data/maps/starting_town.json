@@ -1,6 +1,6 @@
 {
   "name": "Starting Town",
-  "legend": {"G": "grass", "F": "flowers", "P": "path", "W": "water", "T": "tree", "H": "wall", "N": "window", "R": "roof", "D": "door"},
+  "legend": {"G": "grass", "F": "flowers", "P": "path", "W": "water", "T": "tree", "H": "wall", "N": "window", "R": "roof", "D": "door", "Y": "dummy", "M": "monster"},
   "spawn": [15, 11],
   "rows": [
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
@@ -14,7 +14,7 @@
     "TGGGGGPPPPPPPPPPPPPPPPPPPGGGGGGT",
     "TGGGGGPPPPPPPPPPPPPPPPPPPGGGGGGT",
     "TGGFGGGGGGFGGFFPPGFGGGGGGGGGGGGT",
-    "TGFGGGGGGGGGFGGPPGGFGGGGGGGGGGGT",
+    "TGFGGGGGGGGGMGGPPGYFGGGGGGGGGGGT",
     "TGGGGGGGGGTGGTGPPGGGGGGGGGGFGGGT",
     "TGGGGGGGGGGGGGGPPGGGGGGGGGGTGGGT",
     "TGGGWWWWWGGGGFGPPGGGGGGTTTGGTGGT",

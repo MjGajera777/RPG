@@ -1,0 +1,397 @@
+{
+  "default_class": "mage",
+  "testing_roster": ["mage", "warrior", "rogue", "ranger"],
+  "fixed_stat_definitions": [
+    {
+      "id": "hp",
+      "name": "HP",
+      "pooled": true,
+      "training_hint": "Gains proficiency when taking damage.",
+      "description": "Health points: decides your total health."
+    },
+    {
+      "id": "might",
+      "name": "Might",
+      "pooled": false,
+      "training_hint": "Gains proficiency from attacking.",
+      "description": "Decides how much attack damage you deal."
+    },
+    {
+      "id": "agility",
+      "name": "Agility",
+      "pooled": false,
+      "training_hint": "Gains proficiency from moving, sprinting, and dodging.",
+      "description": "Decides how fast you are, dodging, and turn order."
+    },
+    {
+      "id": "defence",
+      "name": "Defence",
+      "pooled": false,
+      "training_hint": "Gains proficiency when taking or resisting damage.",
+      "description": "How much physical and special damage you can withstand."
+    },
+    {
+      "id": "sense",
+      "name": "Sense",
+      "pooled": false,
+      "training_hint": "Gains proficiency when spotting clues, weaknesses, or traps.",
+      "description": "Accuracy, spotting enemy weaknesses, and detecting hidden clues."
+    },
+    {
+      "id": "stamina",
+      "name": "Stamina",
+      "pooled": true,
+      "training_hint": "Gains proficiency from board movement and attacking.",
+      "description": "Needed to move on the battle board and attack."
+    }
+  ],
+  "classes": {
+    "mage": {
+      "name": "Mage",
+      "role": "Spellcaster",
+      "summary": "Commands arcane spells and elemental bursts with high Mana and Sense.",
+      "leans_on": ["Sense", "Agility"],
+      "primary_affinity": "Air",
+      "preferred_affinities": ["Air", "Fire", "Water", "Light"],
+      "class_stats": [
+        {
+          "id": "mana",
+          "name": "Mana",
+          "pooled": true,
+          "star": 1,
+          "percent": 20,
+          "min": {"star": 1, "percent": 10},
+          "max": {"star": 1, "percent": 45},
+          "training_hint": "Gains proficiency when casting Mana spells.",
+          "description": "Fuel for the Mage's spells and rituals."
+        }
+      ],
+      "hidden_stats": [
+        {
+          "id": "arcana",
+          "name": "Arcana",
+          "pooled": false,
+          "training_hint": "Gains proficiency when shaping multi-element spells.",
+          "description": "Lets spells be shaped, such as combining two affinities in one cast."
+        }
+      ],
+      "starting_stats": {
+        "hp": {"star": 1, "percent": 10},
+        "might": {"star": 0, "percent": 60},
+        "agility": {"star": 1, "percent": 5},
+        "defence": {"star": 0, "percent": 70},
+        "sense": {"star": 1, "percent": 10},
+        "stamina": {"star": 1, "percent": 0}
+      },
+      "stat_ranges": {
+        "hp":      {"min": {"star": 0, "percent": 80}, "max": {"star": 1, "percent": 20}},
+        "might":   {"min": {"star": 0, "percent": 40}, "max": {"star": 0, "percent": 80}},
+        "agility": {"min": {"star": 0, "percent": 85}, "max": {"star": 1, "percent": 20}},
+        "defence": {"min": {"star": 0, "percent": 50}, "max": {"star": 0, "percent": 85}},
+        "sense":   {"min": {"star": 1, "percent": 5},  "max": {"star": 1, "percent": 30}},
+        "stamina": {"min": {"star": 0, "percent": 80}, "max": {"star": 1, "percent": 15}}
+      },
+      "starting_affinities": {
+        "Air": {"star": 1, "percent": 15},
+        "Fire": {"star": 0, "percent": 40},
+        "Water": {"star": 0, "percent": 25}
+      },
+      "starting_skills": [
+        "spark_bolt",
+        "horizontal_slash",
+        "vertical_slash",
+        "gale_burst",
+        "arcane_ward",
+        "quick_step",
+        "tempest_surge"
+      ]
+    },
+    "warrior": {
+      "name": "Warrior",
+      "role": "Frontline physical fighter",
+      "summary": "Cleaves through foes with high Might, Stamina and building Rage.",
+      "leans_on": ["Might", "Stamina", "HP"],
+      "primary_affinity": "Fire",
+      "preferred_affinities": ["Fire", "Earth", "Air", "Light"],
+      "class_stats": [
+        {
+          "id": "rage",
+          "name": "Rage",
+          "pooled": true,
+          "star": 1,
+          "percent": 15,
+          "min": {"star": 1, "percent": 5},
+          "max": {"star": 1, "percent": 35},
+          "training_hint": "Gains proficiency from dealing and taking fierce blows.",
+          "description": "Builds up from dealing and taking hits to fuel fierce strikes."
+        }
+      ],
+      "hidden_stats": [
+        {
+          "id": "resolve",
+          "name": "Resolve",
+          "pooled": false,
+          "training_hint": "Gains proficiency when fighting at low HP.",
+          "description": "Grows stronger as health drops and lets the Warrior endure lethal blows."
+        }
+      ],
+      "starting_stats": {
+        "hp": {"star": 1, "percent": 25},
+        "might": {"star": 1, "percent": 25},
+        "agility": {"star": 0, "percent": 75},
+        "defence": {"star": 1, "percent": 10},
+        "sense": {"star": 0, "percent": 60},
+        "stamina": {"star": 1, "percent": 20}
+      },
+      "stat_ranges": {
+        "hp":      {"min": {"star": 1, "percent": 10}, "max": {"star": 1, "percent": 38}},
+        "might":   {"min": {"star": 1, "percent": 15}, "max": {"star": 1, "percent": 45}},
+        "agility": {"min": {"star": 0, "percent": 55}, "max": {"star": 0, "percent": 90}},
+        "defence": {"min": {"star": 0, "percent": 80}, "max": {"star": 1, "percent": 18}},
+        "sense":   {"min": {"star": 0, "percent": 35}, "max": {"star": 0, "percent": 70}},
+        "stamina": {"min": {"star": 1, "percent": 5},  "max": {"star": 1, "percent": 32}}
+      },
+      "starting_affinities": {
+        "Fire": {"star": 1, "percent": 10},
+        "Earth": {"star": 0, "percent": 50}
+      },
+      "starting_skills": [
+        "heavy_strike",
+        "horizontal_slash",
+        "vertical_slash",
+        "crimson_cleave",
+        "war_cry",
+        "quick_step",
+        "war_surge"
+      ]
+    },
+    "rogue": {
+      "name": "Rogue",
+      "role": "Agile blade & trickster",
+      "summary": "Dashes through gaps with twin blades, throwing knives and Focus.",
+      "leans_on": ["Agility", "Sense", "Might"],
+      "primary_affinity": "Dark",
+      "preferred_affinities": ["Dark", "Air", "Water"],
+      "class_stats": [
+        {
+          "id": "focus",
+          "name": "Focus",
+          "pooled": true,
+          "star": 1,
+          "percent": 15,
+          "min": {"star": 1, "percent": 5},
+          "max": {"star": 1, "percent": 35},
+          "training_hint": "Gains proficiency when executing Focus skills.",
+          "description": "Spent on precise, critical or evasive rogue actions."
+        }
+      ],
+      "hidden_stats": [
+        {
+          "id": "instinct",
+          "name": "Instinct",
+          "pooled": false,
+          "training_hint": "Gains proficiency from counters and ambushes.",
+          "description": "Reads the enemy's next move, opening counters and ambushes."
+        }
+      ],
+      "starting_stats": {
+        "hp": {"star": 1, "percent": 5},
+        "might": {"star": 0, "percent": 95},
+        "agility": {"star": 1, "percent": 30},
+        "defence": {"star": 0, "percent": 60},
+        "sense": {"star": 1, "percent": 20},
+        "stamina": {"star": 1, "percent": 15}
+      },
+      "stat_ranges": {
+        "hp":      {"min": {"star": 0, "percent": 75}, "max": {"star": 1, "percent": 15}},
+        "might":   {"min": {"star": 0, "percent": 80}, "max": {"star": 1, "percent": 18}},
+        "agility": {"min": {"star": 1, "percent": 20}, "max": {"star": 1, "percent": 45}},
+        "defence": {"min": {"star": 0, "percent": 45}, "max": {"star": 0, "percent": 80}},
+        "sense":   {"min": {"star": 1, "percent": 10}, "max": {"star": 1, "percent": 35}},
+        "stamina": {"min": {"star": 1, "percent": 5},  "max": {"star": 1, "percent": 25}}
+      },
+      "starting_affinities": {
+        "Dark": {"star": 1, "percent": 15},
+        "Air": {"star": 0, "percent": 45}
+      },
+      "starting_skills": [
+        "twin_slash",
+        "backstab",
+        "horizontal_slash",
+        "dagger_toss",
+        "smoke_step",
+        "phantom_chain"
+      ]
+    },
+    "ranger": {
+      "name": "Ranger",
+      "role": "Long-range bow hunter",
+      "summary": "Controls lanes from afar with bows, piercing arrows and high Sense.",
+      "leans_on": ["Sense", "Agility", "Stamina"],
+      "primary_affinity": "Air",
+      "preferred_affinities": ["Air", "Earth", "Fire"],
+      "class_stats": [
+        {
+          "id": "focus",
+          "name": "Focus",
+          "pooled": true,
+          "star": 1,
+          "percent": 20,
+          "min": {"star": 1, "percent": 10},
+          "max": {"star": 1, "percent": 40},
+          "training_hint": "Gains proficiency when firing focused bow shots.",
+          "description": "Spent on long-range volley and piercing arrow skills."
+        }
+      ],
+      "hidden_stats": [
+        {
+          "id": "deadeye",
+          "name": "Deadeye",
+          "pooled": false,
+          "training_hint": "Gains proficiency from hitting distant targets.",
+          "description": "Extends critical range and pierces guarded targets."
+        }
+      ],
+      "starting_stats": {
+        "hp": {"star": 1, "percent": 8},
+        "might": {"star": 0, "percent": 85},
+        "agility": {"star": 1, "percent": 22},
+        "defence": {"star": 0, "percent": 65},
+        "sense": {"star": 1, "percent": 30},
+        "stamina": {"star": 1, "percent": 10}
+      },
+      "stat_ranges": {
+        "hp":      {"min": {"star": 0, "percent": 80}, "max": {"star": 1, "percent": 15}},
+        "might":   {"min": {"star": 0, "percent": 70}, "max": {"star": 1, "percent": 10}},
+        "agility": {"min": {"star": 1, "percent": 12}, "max": {"star": 1, "percent": 35}},
+        "defence": {"min": {"star": 0, "percent": 50}, "max": {"star": 0, "percent": 80}},
+        "sense":   {"min": {"star": 1, "percent": 20}, "max": {"star": 1, "percent": 45}},
+        "stamina": {"min": {"star": 1, "percent": 0},  "max": {"star": 1, "percent": 25}}
+      },
+      "starting_affinities": {
+        "Air": {"star": 1, "percent": 20},
+        "Earth": {"star": 0, "percent": 35}
+      },
+      "starting_skills": [
+        "aimed_shot",
+        "piercing_arrow",
+        "volley_shot",
+        "vertical_slash",
+        "quick_step",
+        "gale_arrow"
+      ]
+    },
+    "assassin": {
+      "name": "Assassin",
+      "role": "Fast, precise striker",
+      "summary": "Strikes first from the shadows with high Agility, Sense and Focus.",
+      "leans_on": ["Agility", "Sense", "Might"],
+      "primary_affinity": "Dark",
+      "preferred_affinities": ["Dark", "Air", "Fire", "Water"],
+      "class_stats": [
+        {
+          "id": "focus",
+          "name": "Focus",
+          "pooled": true,
+          "star": 1,
+          "percent": 15,
+          "min": {"star": 1, "percent": 5},
+          "max": {"star": 1, "percent": 35},
+          "training_hint": "Gains proficiency when executing precise Focus skills.",
+          "description": "Spent on precise, critical or chained shadow actions."
+        }
+      ],
+      "hidden_stats": [
+        {
+          "id": "instinct",
+          "name": "Instinct",
+          "pooled": false,
+          "training_hint": "Gains proficiency from counters and ambushes.",
+          "description": "Reads the enemy's next move, opening counters and ambushes."
+        }
+      ],
+      "starting_stats": {
+        "hp": {"star": 1, "percent": 5},
+        "might": {"star": 0, "percent": 90},
+        "agility": {"star": 1, "percent": 30},
+        "defence": {"star": 0, "percent": 65},
+        "sense": {"star": 1, "percent": 20},
+        "stamina": {"star": 1, "percent": 10}
+      },
+      "stat_ranges": {
+        "hp":      {"min": {"star": 0, "percent": 75}, "max": {"star": 1, "percent": 15}},
+        "might":   {"min": {"star": 0, "percent": 75}, "max": {"star": 1, "percent": 15}},
+        "agility": {"min": {"star": 1, "percent": 20}, "max": {"star": 1, "percent": 45}},
+        "defence": {"min": {"star": 0, "percent": 45}, "max": {"star": 0, "percent": 80}},
+        "sense":   {"min": {"star": 1, "percent": 10}, "max": {"star": 1, "percent": 35}},
+        "stamina": {"min": {"star": 1, "percent": 0},  "max": {"star": 1, "percent": 25}}
+      },
+      "starting_affinities": {
+        "Dark": {"star": 1, "percent": 15},
+        "Air": {"star": 0, "percent": 45}
+      },
+      "starting_skills": [
+        "shadow_cut",
+        "quick_step",
+        "viper_feint",
+        "phantom_chain"
+      ]
+    },
+    "tank": {
+      "name": "Tank",
+      "role": "Armoured vanguard",
+      "summary": "Anchors the frontline with massive HP, Defence, Stamina and Guard.",
+      "leans_on": ["HP", "Defence", "Stamina"],
+      "primary_affinity": "Earth",
+      "preferred_affinities": ["Earth", "Water", "Light", "Fire"],
+      "class_stats": [
+        {
+          "id": "guard",
+          "name": "Guard",
+          "pooled": true,
+          "star": 1,
+          "percent": 25,
+          "min": {"star": 1, "percent": 15},
+          "max": {"star": 1, "percent": 48},
+          "training_hint": "Gains proficiency when blocking or guarding incoming hits.",
+          "description": "Powers shields, taunts and damage-absorbing bulwark stances."
+        }
+      ],
+      "hidden_stats": [
+        {
+          "id": "aegis",
+          "name": "Aegis",
+          "pooled": false,
+          "training_hint": "Gains proficiency when absorbing heavy attacks.",
+          "description": "Hardens defence to turn absorbed blows into punishing counters."
+        }
+      ],
+      "starting_stats": {
+        "hp": {"star": 1, "percent": 50},
+        "might": {"star": 1, "percent": 5},
+        "agility": {"star": 0, "percent": 50},
+        "defence": {"star": 1, "percent": 30},
+        "sense": {"star": 0, "percent": 55},
+        "stamina": {"star": 1, "percent": 30}
+      },
+      "stat_ranges": {
+        "hp":      {"min": {"star": 1, "percent": 35}, "max": {"star": 1, "percent": 65}},
+        "might":   {"min": {"star": 0, "percent": 85}, "max": {"star": 1, "percent": 20}},
+        "agility": {"min": {"star": 0, "percent": 30}, "max": {"star": 0, "percent": 60}},
+        "defence": {"min": {"star": 1, "percent": 20}, "max": {"star": 1, "percent": 50}},
+        "sense":   {"min": {"star": 0, "percent": 40}, "max": {"star": 0, "percent": 75}},
+        "stamina": {"min": {"star": 1, "percent": 15}, "max": {"star": 1, "percent": 45}}
+      },
+      "starting_affinities": {
+        "Earth": {"star": 1, "percent": 15},
+        "Water": {"star": 0, "percent": 45}
+      },
+      "starting_skills": [
+        "iron_bulwark",
+        "shield_bash",
+        "heavy_strike",
+        "unyielding_wall"
+      ]
+    }
+  }
+}

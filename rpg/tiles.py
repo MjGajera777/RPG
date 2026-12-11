@@ -111,6 +111,34 @@ def _door() -> pygame.Surface:
     return s
 
 
+def _dummy(seed: int) -> pygame.Surface:
+    s = _grass(seed)
+    pygame.draw.ellipse(s, (0, 0, 0, 70), (8, 24, 16, 5))
+    pygame.draw.rect(s, (108, 72, 40), (14, 17, 4, 11))
+    pygame.draw.rect(s, (148, 102, 58), (6, 12, 20, 4), border_radius=1)
+    pygame.draw.rect(s, (184, 134, 82), (10, 10, 12, 11), border_radius=2)
+    pygame.draw.circle(s, (214, 68, 62), (16, 15), 3)
+    pygame.draw.circle(s, (206, 158, 104), (16, 7), 4)
+    return s
+
+
+def _monster(seed: int) -> pygame.Surface:
+    s = _grass(seed)
+    pygame.draw.ellipse(s, (0, 0, 0, 80), (7, 24, 18, 6))
+    # Legs & ragged tunic
+    pygame.draw.rect(s, (84, 56, 38), (11, 21, 4, 6))
+    pygame.draw.rect(s, (84, 56, 38), (17, 21, 4, 6))
+    pygame.draw.rect(s, (124, 52, 46), (10, 14, 12, 9), border_radius=2)
+    # Goblin head, pointed ears, glowing eyes, and club
+    pygame.draw.rect(s, (112, 76, 44), (22, 11, 4, 11))
+    pygame.draw.polygon(s, (88, 152, 72), [(6, 9), (11, 7), (11, 12)])
+    pygame.draw.polygon(s, (88, 152, 72), [(26, 9), (21, 7), (21, 12)])
+    pygame.draw.circle(s, (96, 168, 78), (16, 10), 6)
+    pygame.draw.circle(s, (248, 224, 72), (14, 10), 1)
+    pygame.draw.circle(s, (248, 224, 72), (18, 10), 1)
+    return s
+
+
 class TileSet:
     """Holds every tile picture. Needs pygame to be initialised first."""
 
@@ -120,6 +148,8 @@ class TileSet:
             "flowers": [_flowers(i) for i in range(3)],
             "path": [_path(i) for i in range(3)],
             "tree": [_tree(i) for i in range(2)],
+            "dummy": [_dummy(0)],
+            "monster": [_monster(0)],
             "wall": [_wall()],
             "window": [_window()],
             "roof": [_roof()],

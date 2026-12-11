@@ -15,6 +15,10 @@ FPS = 60
 WALK_SPEED = 4.5             # tiles per second
 RUN_MULTIPLIER = 1.8         # hold Shift to run
 
+# Battle board (at least 8x8, adjustable for testing) -----------------------
+BATTLE_BOARD_W = 8
+BATTLE_BOARD_H = 8
+
 # Paths -----------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"

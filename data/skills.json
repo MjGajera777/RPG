@@ -1,0 +1,304 @@
+{
+  "skills": {
+    "spark_bolt": {
+      "name": "Spark Bolt",
+      "base_action": "Projectile",
+      "cost_stat": "mana",
+      "cost_star": 0,
+      "cost_percent": 10,
+      "affinity": "Air",
+      "modifiers": ["Fast"],
+      "description": "Launches a swift arcane bolt (range 3). Scales with Mana, Sense and Air."
+    },
+    "gale_burst": {
+      "name": "Gale Burst",
+      "base_action": "Area Burst",
+      "cost_stat": "mana",
+      "cost_star": 0,
+      "cost_percent": 40,
+      "affinity": "Air",
+      "modifiers": ["Spread", "Push"],
+      "description": "Sweeps enemies within range 2 with a burst of wind."
+    },
+    "arcane_ward": {
+      "name": "Arcane Ward",
+      "base_action": "Buff",
+      "cost_stat": "mana",
+      "cost_star": 0,
+      "cost_percent": 25,
+      "affinity": null,
+      "modifiers": ["Barrier"],
+      "description": "Raises a protective ward that halves incoming hits until next turn."
+    },
+    "quick_step": {
+      "name": "Quick Step",
+      "base_action": "Dash",
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 10,
+      "affinity": null,
+      "modifiers": ["Evasion"],
+      "description": "A nimble sidestep (0★ 10% Stamina -> 50 casts at 1★ 0%)."
+    },
+    "horizontal_slash": {
+      "name": "Horizontal Slash",
+      "base_action": "Strike",
+      "pattern": "horizontal_slash",
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 15,
+      "affinity": null,
+      "modifiers": ["Sweep", "2-Row"],
+      "description": "Slashes horizontally (3 tiles wide) for two blocks ahead."
+    },
+    "vertical_slash": {
+      "name": "Vertical Slash",
+      "base_action": "Strike",
+      "pattern": "vertical_slash",
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 15,
+      "affinity": null,
+      "modifiers": ["Pierce", "Line"],
+      "description": "Slashes vertically 3 blocks straight ahead along your lane."
+    },
+    "tempest_surge": {
+      "name": "Tempest Surge",
+      "base_action": "Area Burst",
+      "cost_stat": "mana",
+      "cost_star": 2,
+      "cost_percent": 10,
+      "affinity": "Air",
+      "modifiers": ["Chain", "Spread"],
+      "description": "High-star storm spell. Gated until Mana capacity reaches 2★ 10%."
+    },
+    "heavy_strike": {
+      "name": "Heavy Strike",
+      "base_action": "Strike",
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 30,
+      "affinity": "Fire",
+      "modifiers": ["Pierce"],
+      "description": "A committed weapon blow; burns with Fire or slows with Water."
+    },
+    "crimson_cleave": {
+      "name": "Crimson Cleave",
+      "base_action": "Area Burst",
+      "cost_stat": "rage",
+      "cost_star": 0,
+      "cost_percent": 35,
+      "affinity": "Fire",
+      "modifiers": ["Spread"],
+      "description": "Spends Rage for a wide sweeping cleave across frontline foes."
+    },
+    "war_cry": {
+      "name": "War Cry",
+      "base_action": "Buff",
+      "cost_stat": "rage",
+      "cost_star": 0,
+      "cost_percent": 20,
+      "affinity": "Fire",
+      "modifiers": ["Barrier", "Rally"],
+      "description": "Lets out a fierce battle cry, bracing Defence against incoming blows."
+    },
+    "war_surge": {
+      "name": "War Surge",
+      "base_action": "Strike",
+      "cost_stat": "rage",
+      "cost_star": 2,
+      "cost_percent": 5,
+      "affinity": "Fire",
+      "modifiers": ["Pierce", "Burn"],
+      "description": "Overwhelming warlord blow. Gated until Rage capacity reaches 2★ 5%."
+    },
+    "twin_slash": {
+      "name": "Twin Slash",
+      "base_action": "Strike",
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 12,
+      "affinity": "Dark",
+      "modifiers": ["Crit", "Fast"],
+      "description": "Rapid twin-blade strike in melee range."
+    },
+    "backstab": {
+      "name": "Backstab",
+      "base_action": "Strike",
+      "cost_stat": "focus",
+      "cost_star": 0,
+      "cost_percent": 20,
+      "affinity": "Dark",
+      "modifiers": ["Pierce", "Crit"],
+      "description": "Focused lethal thrust aimed at weak spots."
+    },
+    "dagger_toss": {
+      "name": "Dagger Toss",
+      "base_action": "Projectile",
+      "range": 3,
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 10,
+      "affinity": null,
+      "modifiers": ["Ranged"],
+      "description": "Hurls a balanced throwing knife up to 3 tiles."
+    },
+    "smoke_step": {
+      "name": "Smoke Step",
+      "base_action": "Dash",
+      "cost_stat": "focus",
+      "cost_star": 0,
+      "cost_percent": 15,
+      "affinity": "Dark",
+      "modifiers": ["Evasion"],
+      "description": "Vanishes in a shadow veil, halving incoming hits."
+    },
+    "aimed_shot": {
+      "name": "Aimed Shot",
+      "base_action": "Projectile",
+      "range": 4,
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 12,
+      "affinity": "Air",
+      "modifiers": ["Long Range"],
+      "description": "Steady bow shot reaching up to 4 tiles across the board."
+    },
+    "volley_shot": {
+      "name": "Volley Shot",
+      "base_action": "Area Burst",
+      "range": 4,
+      "cost_stat": "focus",
+      "cost_star": 0,
+      "cost_percent": 25,
+      "affinity": "Air",
+      "modifiers": ["Spread", "Long Range"],
+      "description": "Looses a spread of wind-guided arrows up to 4 tiles."
+    },
+    "piercing_arrow": {
+      "name": "Piercing Arrow",
+      "base_action": "Projectile",
+      "pattern": "vertical_slash",
+      "range": 4,
+      "cost_stat": "focus",
+      "cost_star": 0,
+      "cost_percent": 20,
+      "affinity": "Air",
+      "modifiers": ["Pierce", "Line"],
+      "description": "Fires an arrow straight down your lane up to 4 blocks ahead."
+    },
+    "gale_arrow": {
+      "name": "Gale Arrow",
+      "base_action": "Projectile",
+      "range": 5,
+      "cost_stat": "focus",
+      "cost_star": 2,
+      "cost_percent": 5,
+      "affinity": "Air",
+      "modifiers": ["Pierce", "Storm"],
+      "description": "High-star storm arrow. Gated until Focus reaches 2★ 5%."
+    },
+    "shadow_cut": {
+      "name": "Shadow Cut",
+      "base_action": "Strike",
+      "cost_stat": "focus",
+      "cost_star": 0,
+      "cost_percent": 25,
+      "affinity": "Dark",
+      "modifiers": ["Crit", "Stealth"],
+      "description": "A precise vital slash that exploits openings read by Sense."
+    },
+    "viper_feint": {
+      "name": "Viper Feint",
+      "base_action": "Dash",
+      "cost_stat": "focus",
+      "cost_star": 0,
+      "cost_percent": 15,
+      "affinity": "Air",
+      "modifiers": ["Evasion", "Delay"],
+      "description": "Slips past a strike and sets up a faster follow-up turn."
+    },
+    "phantom_chain": {
+      "name": "Phantom Chain",
+      "base_action": "Strike",
+      "cost_stat": "focus",
+      "cost_star": 2,
+      "cost_percent": 5,
+      "affinity": "Dark",
+      "modifiers": ["Chain", "Pierce"],
+      "description": "Multi-hit ambush technique. Gated until Focus capacity reaches 2★ 5%."
+    },
+    "iron_bulwark": {
+      "name": "Iron Bulwark",
+      "base_action": "Buff",
+      "cost_stat": "guard",
+      "cost_star": 0,
+      "cost_percent": 30,
+      "affinity": "Earth",
+      "modifiers": ["Barrier"],
+      "description": "Raises an earthen guard stance that absorbs heavy blows."
+    },
+    "shield_bash": {
+      "name": "Shield Bash",
+      "base_action": "Strike",
+      "cost_stat": "guard",
+      "cost_star": 0,
+      "cost_percent": 20,
+      "affinity": "Earth",
+      "modifiers": ["Stagger"],
+      "description": "Slams the target with a guarded shield to disrupt their next turn."
+    },
+    "unyielding_wall": {
+      "name": "Unyielding Wall",
+      "base_action": "Buff",
+      "cost_stat": "guard",
+      "cost_star": 2,
+      "cost_percent": 5,
+      "affinity": "Earth",
+      "modifiers": ["Reflect", "Barrier"],
+      "description": "Fortress stance. Gated until Guard capacity reaches 2★ 5%."
+    },
+    "claw_swipe": {
+      "name": "Claw Swipe",
+      "base_action": "Strike",
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 10,
+      "affinity": null,
+      "modifiers": ["Feral"],
+      "description": "A fierce melee claw slash."
+    },
+    "rock_toss": {
+      "name": "Rock Toss",
+      "base_action": "Projectile",
+      "range": 3,
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 12,
+      "affinity": "Earth",
+      "modifiers": ["Ranged"],
+      "description": "Hurls a jagged stone from up to 3 tiles away."
+    },
+    "feral_lunge": {
+      "name": "Feral Lunge",
+      "base_action": "Strike",
+      "pattern": "vertical_slash",
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 18,
+      "affinity": "Fire",
+      "modifiers": ["Charge"],
+      "description": "Lunges up to 3 blocks forward in a wild strike."
+    },
+    "monster_roar": {
+      "name": "Savage Guard",
+      "base_action": "Buff",
+      "cost_stat": "stamina",
+      "cost_star": 0,
+      "cost_percent": 10,
+      "affinity": null,
+      "modifiers": ["Barrier"],
+      "description": "Braces tough hide, halving incoming damage."
+    }
+  }
+}

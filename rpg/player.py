@@ -7,6 +7,7 @@ when a step finishes, the next step starts immediately with no stutter.
 from __future__ import annotations
 
 from .settings import RUN_MULTIPLIER, WALK_SPEED
+from .status import CharacterSheet
 from .tilemap import TileMap
 
 DIRECTIONS = {
@@ -18,7 +19,8 @@ DIRECTIONS = {
 
 
 class Player:
-    def __init__(self, tile_x: int, tile_y: int, facing: str = "down"):
+    def __init__(self, tile_x: int, tile_y: int, facing: str = "down",
+                 status: CharacterSheet | None = None):
         self.tile_x = tile_x
         self.tile_y = tile_y
         self.facing = facing
@@ -26,6 +28,7 @@ class Player:
         self.progress = 0.0          # 0..1 through the current step
         self.step_foot = 0           # alternates 0/1 so legs swap each tile
         self._target = (tile_x, tile_y)
+        self.status = status or CharacterSheet.create_default()
 
     def update(self, dt: float, wanted: str | None, running: bool,
                world: TileMap) -> None:
@@ -67,6 +70,11 @@ class Player:
         dx, dy = DIRECTIONS[self.facing]
         return (self.tile_x + dx * self.progress,
                 self.tile_y + dy * self.progress)
+
+    def facing_tile(self) -> tuple[int, int]:
+        """Return the coordinates of the tile directly in front of the player."""
+        dx, dy = DIRECTIONS[self.facing]
+        return self.tile_x + dx, self.tile_y + dy
 
     def sprite_frame(self) -> int:
         """0 = standing, 1 or 2 = the two walking poses."""
