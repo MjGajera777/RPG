@@ -320,7 +320,7 @@ def test_real_monster_spawns_and_chooses_random_attacks(monkeypatch):
 
 def test_strategy_placement_phase_and_multi_unit_party_aoe():
     mage = Combatant("m", "Mage", CharacterSheet.create_default("mage"), 2, 6, is_player=True)
-    warrior = Combatant("w", "Warrior", CharacterSheet.create_default("warrior"), 4, 4, is_player=True)
+    warrior = Combatant("w", "Warrior", CharacterSheet.create_default("warrior"), 4, 6, is_player=True)
     g1_sheet, _ = load_monster_sheet("goblin_raider")
     g2_sheet, _ = load_monster_sheet("goblin_slinger")
     g1 = Combatant("g1", "Goblin A", g1_sheet, 3, 2)
@@ -329,21 +329,23 @@ def test_strategy_placement_phase_and_multi_unit_party_aoe():
     battle = BattleState([mage, warrior, g1, g2], width=8, height=8, start_in_placement=True)
     assert battle.phase == "placement"
 
-    # Cannot place unit into the enemy's top half (y < 4)
+    # Cannot place unit outside player zone (y < 6 on 8x8 3-4-3 split)
     assert battle.place_unit(warrior, 4, 2) is False
-    # Can place Warrior at (3, 4) directly facing both Goblins (3,2) & (4,3)
-    assert battle.place_unit(warrior, 3, 4) is True
-    assert (warrior.x, warrior.y) == (3, 4)
+    assert battle.place_unit(warrior, 4, 4) is False
+    # Can place Warrior inside player zone at (3, 6)
+    assert battle.place_unit(warrior, 3, 6) is True
+    assert (warrior.x, warrior.y) == (3, 6)
     # Placing Mage onto Warrior's tile swaps them cleanly
-    assert battle.place_unit(mage, 3, 4) is True
-    assert (mage.x, mage.y) == (3, 4)
+    assert battle.place_unit(mage, 3, 6) is True
+    assert (mage.x, mage.y) == (3, 6)
     assert (warrior.x, warrior.y) == (2, 6)
-    # Swap Warrior back to (3, 4) and start battle
-    assert battle.place_unit(warrior, 3, 4) is True
+    # Swap Warrior back to (3, 6) and start battle
+    assert battle.place_unit(warrior, 3, 6) is True
     battle.begin_combat()
     assert battle.phase == "combat"
 
-    # Horizontal Slash from Warrior at (3,4) hits BOTH Goblin A (3,2) and Goblin B (4,3)
+    # Move Warrior forward into range to hit both Goblins with Horizontal Slash
+    warrior.x, warrior.y = 3, 4
     h_slash = next(s for s in warrior.sheet.skills if s.id == "horizontal_slash")
     hp1_before = g1.sheet.get_stat("hp").current_units
     hp2_before = g2.sheet.get_stat("hp").current_units
@@ -469,82 +471,37 @@ def test_four_button_battle_actions_and_chess_move_animation(monkeypatch):
         pygame.quit()
 
 
-def test_projectile_only_directional_clash_camera_and_shove_followup(monkeypatch):
+def test_direct_damage_without_clashes(monkeypatch):
     from rpg.battle_ui import BattleScreen
     from rpg.sprites import PlayerSprites
 
-    # 1. Verify Clash ONLY triggers on Projectile skills (never Strike / Buff / Area Burst)
     mage = Combatant("m", "Mage", CharacterSheet.create_default("mage"), 4, 6, is_player=True)
-    warrior = Combatant("w", "Warrior", CharacterSheet.create_default("warrior"), 5, 2, is_player=True)
+    warrior = Combatant("w", "Warrior", CharacterSheet.create_default("warrior"), 4, 4, is_player=True)
     goblin_sheet, _ = load_monster_sheet("goblin_raider")
     goblin = Combatant("g", "Goblin Raider", goblin_sheet, 4, 3)
 
     battle = BattleState([mage, warrior, goblin], width=10, height=10, rng=random.Random(42))
-    battle.defer_projectile_clash = True
-    # Move Warrior adjacent to Goblin and cast non-projectile Heavy Strike -> no Clash
-    warrior_prev = (warrior.x, warrior.y)
-    warrior.x, warrior.y = 4, 4
-    heavy = next(s for s in warrior.sheet.skills if s.id == "heavy_strike")
-    assert battle.use_skill(warrior, heavy, goblin) is True
-    assert battle.pending_clash is None
-    warrior.x, warrior.y = warrior_prev
-
-    # 2. Enemy fires Rock Toss (Projectile) -> Clash triggers & shifts camera behind player character
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
     pygame.init()
     try:
-        surface = pygame.Surface((640, 480))
         screen = BattleScreen(battle, PlayerSprites())
-        assert screen.camera.pitch == pytest.approx(0.60)
-        assert screen.camera.distance > 11.0
+        assert battle.defer_projectile_clash is False
+        assert battle.defer_all_clashes is False
 
+        # Melee Heavy Strike resolves as direct damage with no Clash minigame
+        hp_before = goblin.sheet.get_stat("hp").current_units
+        heavy = next(s for s in warrior.sheet.skills if s.id == "heavy_strike")
+        assert battle.use_skill(warrior, heavy, goblin) is True
+        assert battle.pending_clash is None
+        assert goblin.sheet.get_stat("hp").current_units < hp_before
+
+        # Projectile Rock Toss also resolves as direct damage with no Clash minigame
+        mage_hp_before = mage.sheet.get_stat("hp").current_units
         rock_toss = next(s for s in goblin.sheet.skills if s.id == "rock_toss")
         assert battle.use_skill(goblin, rock_toss, mage) is True
-        clash = battle.pending_clash
-        assert clash is not None
-        assert clash.is_defending is True
-        assert 3 <= len(clash.prompts) <= 5
-        assert 1.2 <= clash.prompt_window * len(clash.prompts) <= 3.8
-
-        # Camera shifts low behind the player character from above the board
-        screen.update(0.30)
-        assert screen.clash_blend == pytest.approx(1.0)
-        assert screen.camera.pitch < 0.25
-        assert screen.camera.distance < 3.5
-
-        screen.draw(surface)
-        assert set(screen._clash_quad_rects.keys()) == {"N", "E", "S", "W"}
-
-        # Match the directional sparks with W/A/S/D keys to win the Clash
-        key_for_dir = {
-            "N": pygame.K_w,
-            "E": pygame.K_d,
-            "S": pygame.K_s,
-            "W": pygame.K_a,
-        }
-        goblin_hp_before = goblin.sheet.get_stat("hp").current_units
-        mage_hp_before = mage.sheet.get_stat("hp").current_units
-        for dkey in clash.prompts:
-            if screen._clash_mode == "shove":
-                break
-            screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key_for_dir[dkey]))
-
-        assert screen._clash_mode == "shove"
-        screen.draw(surface)
-        assert set(screen._shove_btn_rects.keys()) == {"N", "E", "S", "W"}
-
-        # Shove East (K_d): pushes Goblin from (4,3) -> (5,3) (or 6,3), adjacent to Warrior at (5,2) -> Follow-Up!
-        screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key_for_dir["E"]))
         assert battle.pending_clash is None
-        assert goblin.x > 4
-        assert mage.sheet.get_stat("hp").current_units == mage_hp_before
-        assert goblin.sheet.get_stat("hp").current_units < goblin_hp_before
-        assert any("FOLLOW-UP" in entry for entry in battle.log)
-
-        # Camera smoothly shifts back above the board after Clash resolves
-        screen.update(0.40)
+        assert mage.sheet.get_stat("hp").current_units < mage_hp_before
         assert screen.clash_blend == pytest.approx(0.0)
-        assert screen.camera.pitch == pytest.approx(0.60)
     finally:
         pygame.quit()
 
@@ -606,85 +563,31 @@ def test_sp_economy_and_class_mastery_speed():
     assert (s_fast.proficiency - p0_fast) > (s_slow.proficiency - p0_slow)
 
 
-def test_blade_lock_and_elemental_seal_clashes(monkeypatch):
-    from rpg.battle import AFFINITY_ELEMENTS, AFFINITY_OPPOSING
+def test_one_action_per_turn_and_empty_whiff_ends_turn(monkeypatch):
     from rpg.battle_ui import BattleScreen
     from rpg.sprites import PlayerSprites
 
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
     pygame.init()
     try:
-        surface = pygame.Surface((640, 480))
-        warrior = Combatant("w", "Warrior", CharacterSheet.create_default("warrior"), 4, 4, is_player=True)
-        mage = Combatant("m", "Mage", CharacterSheet.create_default("mage"), 4, 6, is_player=True)
-        warrior.sheet.get_stat("might").value = 34
+        warrior = Combatant("w", "Warrior", CharacterSheet.create_default("warrior"), 4, 9, is_player=True)
+        mage = Combatant("m", "Mage", CharacterSheet.create_default("mage"), 2, 9, is_player=True)
         goblin_sheet, _ = load_monster_sheet("goblin_raider")
-        goblin = Combatant("g", "Goblin Raider", goblin_sheet, 4, 3)
+        goblin = Combatant("g", "Goblin Raider", goblin_sheet, 4, 0)
 
-        battle = BattleState([warrior, mage, goblin], width=10, height=10, rng=random.Random(7))
+        battle = BattleState([mage, warrior, goblin], width=10, height=10, rng=random.Random(7))
         screen = BattleScreen(battle, PlayerSprites())
+        actor = battle.active_combatant
+        assert actor.is_player
+        enemy = screen.current_target(actor)
+        assert enemy is goblin
 
-        # B. Blade-Lock with Red Feints (on Strike)
-        heavy = next(s for s in warrior.sheet.skills if s.id == "heavy_strike")
-        assert battle.use_skill(warrior, heavy, goblin) is True
-        c_blade = battle.pending_clash
-        assert c_blade is not None
-        assert c_blade.clash_kind == "blade_lock"
-        # Starting gauge biased in Warrior's favor (Might 34 vs Goblin 16)
-        assert c_blade.initial_gauge > 0.55
-
-        # Safe Space taps push gauge forward; pressing during 0.35s Red Eye snaps poise back!
-        start_g = screen._blade_gauge
-        screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
-        assert screen._blade_gauge > start_g
-
-        feint_start, feint_end = c_blade.feint_windows[0]
-        assert feint_end - feint_start == pytest.approx(0.35)
-        screen._blade_elapsed = (feint_start + feint_end) * 0.5
-        assert screen._in_red_feint() is True
-        screen.draw(surface)
-        before_break = screen._blade_gauge
-        screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
-        assert screen._blade_gauge < before_break
-
-        # Advance out of Red Eye and tap cleanly to win Blade-Lock -> enters Shove!
-        screen._blade_elapsed = feint_end + 0.05
-        for _ in range(10):
-            if screen._clash_mode == "shove":
-                break
-            screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
-        assert screen._clash_mode == "shove"
-        screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_w))
-        assert battle.pending_clash is None
-
-        # C. Elemental Seal Clash (on Area Burst)
-        mage.gain_sp(4)
-        goblin.x, goblin.y = 4, 4
-        goblin.sheet.get_stat("hp").restore()
-        # Verify S-Rank Affinity gives a wider catch timing band than F-Rank
-        mage.sheet.get_affinity("Earth").rank = "S"
-        mage.sheet.get_affinity("Water").rank = "F"
-        gale = next(s for s in mage.sheet.skills if s.id == "gale_burst")
-        assert battle.use_skill(mage, gale, goblin) is True
-        c_elem = battle.pending_clash
-        assert c_elem is not None
-        assert c_elem.clash_kind == "elemental_seal"
-        assert len(c_elem.element_prompts) >= 3
-
-        # Press opposing counter element hotkey inside catch timing zone -> Elemental Shatter!
-        hotkey_map = {el: getattr(pygame, f"K_{idx + 1}") for idx, el in enumerate(AFFINITY_ELEMENTS)}
-        for idx, incoming in enumerate(c_elem.element_prompts):
-            if screen._clash_mode == "shove":
-                break
-            counter = AFFINITY_OPPOSING[incoming]
-            # Place timing cleanly inside center catch ring (u = 0.78 -> timer = 0.22 * duration)
-            screen._elem_timer = c_elem.duration * 0.22
-            screen.draw(surface)
-            screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=hotkey_map[counter]))
-
-        assert screen._clash_mode == "shove"
-        screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
-        assert battle.pending_clash is None
-        assert any("ELEMENTAL SHATTER!" in e.get("banner", "") or "CLASH WON" in log for e in [{}] for log in battle.log)
+        # Out-of-range skill whiffs into empty space, consumes SP, logs Miss, and ends the unit's turn
+        sp_before = actor.sp
+        sk = screen._fight_skills(actor)[0]
+        screen._execute_player_skill(actor, sk, enemy)
+        assert actor.sp == sp_before - sk.sp_cost
+        assert any("Miss!" in msg for msg in battle.log)
+        assert battle.active_combatant is not actor
     finally:
         pygame.quit()

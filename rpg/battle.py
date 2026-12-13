@@ -303,7 +303,7 @@ class BattleState:
         self._rebuild_turn_order()
         if self.start_in_placement:
             self.phase = "placement"
-            self.add_log("Strategy Phase: Place your party, then press [Enter] to start!")
+            self.add_log("Strategy Phase: Position your party on the blue tiles.")
         else:
             self.phase = "combat"
             first = self.active_combatant
@@ -353,10 +353,25 @@ class BattleState:
             return None
         return min(opponents, key=lambda o: manhattan(actor.x, actor.y, o.x, o.y))
 
-    # -- Pre-battle Strategy Placement Phase ---------------------------------
+    # -- Pre-battle Strategy Placement Phase (3-4-3 territory split) ---------
+    @property
+    def deploy_zone_rows(self) -> int:
+        return max(1, round(self.height * 0.3))
+
+    @property
+    def enemy_deploy_max_y(self) -> int:
+        return max(0, self.deploy_zone_rows - 1)
+
     @property
     def player_deploy_min_y(self) -> int:
-        return self.height // 2
+        return max(0, self.height - self.deploy_zone_rows)
+
+    def tile_zone(self, y: int) -> str:
+        if y <= self.enemy_deploy_max_y:
+            return "enemy"
+        if y >= self.player_deploy_min_y:
+            return "player"
+        return "neutral"
 
     def is_valid_deploy_tile(self, x: int, y: int) -> bool:
         return self.in_bounds(x, y) and y >= self.player_deploy_min_y
@@ -379,6 +394,10 @@ class BattleState:
         old_x, old_y = unit.x, unit.y
         unit.x, unit.y = x, y
         self.move_events.append((unit.id, old_x, old_y, x, y))
+        if occupant is not None:
+            self.add_log(f"{unit.name} swapped with {occupant.name} at ({x}, {y}).")
+        else:
+            self.add_log(f"{unit.name} moved to ({x}, {y}).")
         return True
 
     def begin_combat(self) -> None:

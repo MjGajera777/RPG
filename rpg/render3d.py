@@ -340,90 +340,142 @@ def build_chess_piece_faces(
     is_monster: bool = False,
     scale: float = 1.0,
 ) -> list[Face3D]:
-    """Build a complete 3D chess-piece model standing at world `(cx, cy, cz)`."""
+    """Build a multi-part procedural 3D chibi adventurer model standing at `(cx, cy, cz)`."""
     key = "dummy" if is_dummy else ("monster" if is_monster else class_id)
-    body_col, accent_col, ped_col = PIECE_THEMES.get(key, PIECE_THEMES["mage"])
+    body_col, accent_col, trim_col = PIECE_THEMES.get(key, PIECE_THEMES["mage"])
     s = scale
     faces: list[Face3D] = []
-
-    # 3D octagonal chess pedestal
-    faces.extend(frustum_faces(cx, cy, cz, cz + 0.10 * s, 0.36 * s, 0.34 * s, 8, ped_col))
-    faces.extend(frustum_faces(cx, cy, cz + 0.10 * s, cz + 0.18 * s, 0.30 * s, 0.27 * s, 8, accent_col))
+    skin = (242, 202, 166)
+    boot_col = (72, 48, 34)
+    dark_cloth = _shade_color(body_col, 0.72)
 
     if is_dummy:
-        # 3D wooden post, torso prism, crossbar arms, target box, and wooden head
-        faces.extend(box_faces(cx - 0.06 * s, cy - 0.06 * s, cz + 0.18 * s,
+        # 3D wooden stand base, post, torso prism, crossbar arms, target box, and wooden head
+        faces.extend(box_faces(cx - 0.22 * s, cy - 0.22 * s, cz, cx + 0.22 * s, cy + 0.22 * s, cz + 0.08 * s, (108, 72, 42)))
+        faces.extend(box_faces(cx - 0.06 * s, cy - 0.06 * s, cz + 0.08 * s,
                                cx + 0.06 * s, cy + 0.06 * s, cz + 0.42 * s, (124, 84, 48)))
-        faces.extend(box_faces(cx - 0.30 * s, cy - 0.05 * s, cz + 0.62 * s,
-                               cx + 0.30 * s, cy + 0.05 * s, cz + 0.70 * s, (154, 108, 62)))
-        faces.extend(frustum_faces(cx, cy, cz + 0.36 * s, cz + 0.76 * s, 0.21 * s, 0.19 * s, 8, body_col))
-        # Red bullseye plate on front (+Y)
-        faces.extend(box_faces(cx - 0.08 * s, cy + 0.17 * s, cz + 0.48 * s,
-                               cx + 0.08 * s, cy + 0.23 * s, cz + 0.64 * s, accent_col))
-        faces.extend(sphere_faces(cx, cy, cz + 0.90 * s, 0.14 * s, (206, 158, 104)))
+        faces.extend(box_faces(cx - 0.30 * s, cy - 0.05 * s, cz + 0.60 * s,
+                               cx + 0.30 * s, cy + 0.05 * s, cz + 0.68 * s, (154, 108, 62)))
+        faces.extend(frustum_faces(cx, cy, cz + 0.34 * s, cz + 0.76 * s, 0.21 * s, 0.19 * s, 8, body_col))
+        faces.extend(box_faces(cx - 0.08 * s, cy + 0.17 * s, cz + 0.46 * s,
+                               cx + 0.08 * s, cy + 0.23 * s, cz + 0.62 * s, accent_col))
+        faces.extend(sphere_faces(cx, cy, cz + 0.90 * s, 0.15 * s, (206, 158, 104)))
         return faces
 
     if is_monster:
-        # 3D Goblin Raider: armored body, spiked club, green head, pointed ears & glowing eyes
-        faces.extend(frustum_faces(cx, cy, cz + 0.18 * s, cz + 0.66 * s, 0.25 * s, 0.18 * s, 8, body_col))
-        faces.extend(frustum_faces(cx, cy, cz + 0.38 * s, cz + 0.44 * s, 0.23 * s, 0.22 * s, 8, accent_col, cap_top=False))
-        # Spiked club on right (+X)
-        faces.extend(box_faces(cx + 0.21 * s, cy - 0.04 * s, cz + 0.24 * s,
-                               cx + 0.31 * s, cy + 0.06 * s, cz + 0.86 * s, (122, 82, 48)))
-        faces.extend(box_faces(cx + 0.19 * s, cy - 0.06 * s, cz + 0.70 * s,
-                               cx + 0.33 * s, cy + 0.08 * s, cz + 0.84 * s, (176, 184, 198)))
-        # Goblin head + pointed ears + yellow eye dots
+        # 3D Chibi Goblin Raider: grounded boots, armored torso, spiked club, head, ears & glowing eyes
+        faces.extend(box_faces(cx - 0.16 * s, cy - 0.08 * s, cz, cx - 0.04 * s, cy + 0.08 * s, cz + 0.18 * s, boot_col))
+        faces.extend(box_faces(cx + 0.04 * s, cy - 0.08 * s, cz, cx + 0.16 * s, cy + 0.08 * s, cz + 0.18 * s, boot_col))
+        faces.extend(box_faces(cx - 0.20 * s, cy - 0.14 * s, cz + 0.18 * s, cx + 0.20 * s, cy + 0.14 * s, cz + 0.58 * s, body_col))
+        faces.extend(box_faces(cx - 0.21 * s, cy - 0.15 * s, cz + 0.34 * s, cx + 0.21 * s, cy + 0.15 * s, cz + 0.40 * s, accent_col))
+        # Left arm + spiked club on right (+X)
+        faces.extend(box_faces(cx - 0.29 * s, cy - 0.07 * s, cz + 0.26 * s, cx - 0.19 * s, cy + 0.07 * s, cz + 0.54 * s, (88, 156, 70)))
+        faces.extend(box_faces(cx + 0.19 * s, cy - 0.07 * s, cz + 0.34 * s, cx + 0.29 * s, cy + 0.07 * s, cz + 0.56 * s, (88, 156, 70)))
+        faces.extend(box_faces(cx + 0.22 * s, cy - 0.04 * s, cz + 0.26 * s, cx + 0.31 * s, cy + 0.05 * s, cz + 0.88 * s, (122, 82, 48)))
+        faces.extend(box_faces(cx + 0.19 * s, cy - 0.08 * s, cz + 0.72 * s, cx + 0.34 * s, cy + 0.08 * s, cz + 0.88 * s, (176, 184, 198)))
+        # Goblin head + pointed ears + glowing yellow eyes
         g_col = (94, 168, 74)
-        faces.extend(sphere_faces(cx, cy, cz + 0.82 * s, 0.16 * s, g_col))
-        faces.extend(box_faces(cx - 0.28 * s, cy - 0.03 * s, cz + 0.80 * s,
-                               cx - 0.14 * s, cy + 0.03 * s, cz + 0.88 * s, g_col))
-        faces.extend(box_faces(cx + 0.14 * s, cy - 0.03 * s, cz + 0.80 * s,
-                               cx + 0.28 * s, cy + 0.03 * s, cz + 0.88 * s, g_col))
-        faces.extend(box_faces(cx - 0.08 * s, cy + 0.13 * s, cz + 0.81 * s,
-                               cx - 0.03 * s, cy + 0.17 * s, cz + 0.85 * s, accent_col))
-        faces.extend(box_faces(cx + 0.03 * s, cy + 0.13 * s, cz + 0.81 * s,
-                               cx + 0.08 * s, cy + 0.17 * s, cz + 0.85 * s, accent_col))
+        faces.extend(sphere_faces(cx, cy, cz + 0.76 * s, 0.20 * s, g_col))
+        faces.extend(box_faces(cx - 0.32 * s, cy - 0.03 * s, cz + 0.73 * s, cx - 0.16 * s, cy + 0.04 * s, cz + 0.82 * s, g_col))
+        faces.extend(box_faces(cx + 0.16 * s, cy - 0.03 * s, cz + 0.73 * s, cx + 0.32 * s, cy + 0.04 * s, cz + 0.82 * s, g_col))
+        faces.extend(box_faces(cx - 0.10 * s, cy + 0.17 * s, cz + 0.76 * s, cx - 0.04 * s, cy + 0.21 * s, cz + 0.81 * s, accent_col))
+        faces.extend(box_faces(cx + 0.04 * s, cy + 0.17 * s, cz + 0.76 * s, cx + 0.10 * s, cy + 0.21 * s, cz + 0.81 * s, accent_col))
         return faces
 
-    # Player class 3D chess pieces
-    faces.extend(frustum_faces(cx, cy, cz + 0.18 * s, cz + 0.70 * s, 0.24 * s, 0.16 * s, 8, body_col))
-    faces.extend(frustum_faces(cx, cy, cz + 0.40 * s, cz + 0.46 * s, 0.21 * s, 0.20 * s, 8, accent_col, cap_top=False))
-    faces.extend(sphere_faces(cx, cy, cz + 0.83 * s, 0.14 * s, (238, 198, 158)))
-
     if class_id == "mage":
-        # Brim + pointed 3D wizard hat + glowing orb staff
-        faces.extend(frustum_faces(cx, cy, cz + 0.90 * s, cz + 0.94 * s, 0.24 * s, 0.24 * s, 8, body_col))
-        faces.extend(frustum_faces(cx, cy, cz + 0.94 * s, cz + 1.24 * s, 0.16 * s, 0.0, 8, body_col))
-        faces.extend(box_faces(cx + 0.22 * s, cy - 0.03 * s, cz + 0.18 * s,
-                               cx + 0.27 * s, cy + 0.03 * s, cz + 1.04 * s, (132, 92, 54)))
-        faces.extend(sphere_faces(cx + 0.245 * s, cy, cz + 1.09 * s, 0.07 * s, (144, 218, 255)))
-    elif class_id == "warrior":
-        # Knight helm crest + broadsword
-        faces.extend(box_faces(cx - 0.15 * s, cy - 0.14 * s, cz + 0.84 * s,
-                               cx + 0.15 * s, cy + 0.14 * s, cz + 0.98 * s, (186, 194, 212)))
-        faces.extend(box_faces(cx - 0.03 * s, cy - 0.12 * s, cz + 0.98 * s,
-                               cx + 0.03 * s, cy + 0.12 * s, cz + 1.12 * s, accent_col))
-        faces.extend(box_faces(cx + 0.22 * s, cy - 0.03 * s, cz + 0.34 * s,
-                               cx + 0.29 * s, cy + 0.03 * s, cz + 1.08 * s, (212, 220, 234)))
-        faces.extend(box_faces(cx + 0.17 * s, cy - 0.04 * s, cz + 0.34 * s,
-                               cx + 0.34 * s, cy + 0.04 * s, cz + 0.39 * s, accent_col))
-    elif class_id in ("rogue", "assassin"):
-        # Pointed cowl + twin daggers
-        faces.extend(frustum_faces(cx, cy, cz + 0.88 * s, cz + 1.12 * s, 0.17 * s, 0.03 * s, 8, body_col))
-        faces.extend(box_faces(cx - 0.28 * s, cy - 0.02 * s, cz + 0.38 * s,
-                               cx - 0.22 * s, cy + 0.04 * s, cz + 0.72 * s, (204, 212, 226)))
-        faces.extend(box_faces(cx + 0.22 * s, cy - 0.02 * s, cz + 0.38 * s,
-                               cx + 0.28 * s, cy + 0.04 * s, cz + 0.72 * s, (204, 212, 226)))
-    elif class_id == "ranger":
-        # Hunter cap + quiver + 3D bow arc
-        faces.extend(frustum_faces(cx, cy, cz + 0.90 * s, cz + 1.10 * s, 0.17 * s, 0.02 * s, 8, body_col))
-        faces.extend(box_faces(cx - 0.24 * s, cy - 0.12 * s, cz + 0.42 * s,
-                               cx - 0.14 * s, cy - 0.02 * s, cz + 0.78 * s, (124, 82, 48)))
-        faces.extend(box_faces(cx + 0.22 * s, cy - 0.04 * s, cz + 0.30 * s,
-                               cx + 0.29 * s, cy + 0.04 * s, cz + 0.92 * s, (158, 108, 58)))
-    elif class_id == "tank":
-        # Rook battlement crown + 3D tower shield
-        faces.extend(frustum_faces(cx, cy, cz + 0.92 * s, cz + 1.08 * s, 0.17 * s, 0.17 * s, 8, (186, 198, 214)))
-        faces.extend(box_faces(cx - 0.30 * s, cy - 0.08 * s, cz + 0.24 * s,
-                               cx - 0.18 * s, cy + 0.18 * s, cz + 0.74 * s, (132, 162, 186), accent_col))
+        # Flowing layered robe silhouette + sleeves + chibi head + pointed wizard hat + glowing staff
+        faces.extend(frustum_faces(cx, cy, cz, cz + 0.34 * s, 0.30 * s, 0.22 * s, 8, dark_cloth))
+        faces.extend(frustum_faces(cx, cy, cz + 0.32 * s, cz + 0.64 * s, 0.22 * s, 0.16 * s, 8, body_col))
+        faces.extend(box_faces(cx - 0.19 * s, cy - 0.14 * s, cz + 0.34 * s, cx + 0.19 * s, cy + 0.15 * s, cz + 0.40 * s, accent_col))
+        # Flowing robe sleeves
+        faces.extend(box_faces(cx - 0.28 * s, cy - 0.08 * s, cz + 0.38 * s, cx - 0.16 * s, cy + 0.08 * s, cz + 0.60 * s, body_col))
+        faces.extend(box_faces(cx + 0.16 * s, cy - 0.08 * s, cz + 0.38 * s, cx + 0.28 * s, cy + 0.08 * s, cz + 0.60 * s, body_col))
+        # Chibi head + eyes
+        faces.extend(sphere_faces(cx, cy, cz + 0.80 * s, 0.19 * s, skin))
+        faces.extend(box_faces(cx - 0.08 * s, cy + 0.16 * s, cz + 0.79 * s, cx - 0.03 * s, cy + 0.20 * s, cz + 0.84 * s, (30, 34, 48)))
+        faces.extend(box_faces(cx + 0.03 * s, cy + 0.16 * s, cz + 0.79 * s, cx + 0.08 * s, cy + 0.20 * s, cz + 0.84 * s, (30, 34, 48)))
+        # Wide-brimmed pointed wizard hat + gold hatband
+        faces.extend(frustum_faces(cx, cy, cz + 0.90 * s, cz + 0.95 * s, 0.31 * s, 0.30 * s, 8, dark_cloth))
+        faces.extend(frustum_faces(cx, cy, cz + 0.95 * s, cz + 1.00 * s, 0.19 * s, 0.18 * s, 8, accent_col))
+        faces.extend(frustum_faces(cx, cy, cz + 1.00 * s, cz + 1.32 * s, 0.18 * s, 0.02 * s, 8, body_col))
+        # Glowing crystal orb staff
+        faces.extend(box_faces(cx + 0.25 * s, cy - 0.03 * s, cz + 0.04 * s, cx + 0.30 * s, cy + 0.03 * s, cz + 1.04 * s, (124, 84, 48)))
+        faces.extend(sphere_faces(cx + 0.275 * s, cy, cz + 1.11 * s, 0.09 * s, (132, 224, 255)))
+        return faces
+
+    if class_id == "warrior":
+        # Grounded steel boots, armored torso, broad pauldrons, crested helm, broadsword & kite shield
+        faces.extend(box_faces(cx - 0.16 * s, cy - 0.08 * s, cz, cx - 0.04 * s, cy + 0.10 * s, cz + 0.22 * s, (88, 94, 112)))
+        faces.extend(box_faces(cx + 0.04 * s, cy - 0.08 * s, cz, cx + 0.16 * s, cy + 0.10 * s, cz + 0.22 * s, (88, 94, 112)))
+        faces.extend(box_faces(cx - 0.20 * s, cy - 0.15 * s, cz + 0.22 * s, cx + 0.20 * s, cy + 0.15 * s, cz + 0.62 * s, (164, 174, 194)))
+        faces.extend(box_faces(cx - 0.18 * s, cy - 0.16 * s, cz + 0.28 * s, cx + 0.18 * s, cy + 0.16 * s, cz + 0.56 * s, body_col))
+        faces.extend(box_faces(cx - 0.21 * s, cy - 0.16 * s, cz + 0.32 * s, cx + 0.21 * s, cy + 0.16 * s, cz + 0.38 * s, accent_col))
+        # Broad armored pauldrons
+        faces.extend(box_faces(cx - 0.31 * s, cy - 0.14 * s, cz + 0.48 * s, cx - 0.17 * s, cy + 0.14 * s, cz + 0.64 * s, (186, 196, 214), accent_col))
+        faces.extend(box_faces(cx + 0.17 * s, cy - 0.14 * s, cz + 0.48 * s, cx + 0.31 * s, cy + 0.14 * s, cz + 0.64 * s, (186, 196, 214), accent_col))
+        # Knight helm + visor + gold plume crest
+        faces.extend(sphere_faces(cx, cy, cz + 0.80 * s, 0.18 * s, skin))
+        faces.extend(box_faces(cx - 0.19 * s, cy - 0.18 * s, cz + 0.72 * s, cx + 0.19 * s, cy + 0.18 * s, cz + 0.98 * s, (188, 198, 216)))
+        faces.extend(box_faces(cx - 0.12 * s, cy + 0.17 * s, cz + 0.78 * s, cx + 0.12 * s, cy + 0.20 * s, cz + 0.84 * s, (34, 38, 52)))
+        faces.extend(box_faces(cx - 0.04 * s, cy - 0.14 * s, cz + 0.98 * s, cx + 0.04 * s, cy + 0.14 * s, cz + 1.16 * s, accent_col))
+        # Broadsword (+X)
+        faces.extend(box_faces(cx + 0.26 * s, cy - 0.03 * s, cz + 0.28 * s, cx + 0.34 * s, cy + 0.03 * s, cz + 1.08 * s, (218, 226, 240)))
+        faces.extend(box_faces(cx + 0.19 * s, cy - 0.05 * s, cz + 0.28 * s, cx + 0.41 * s, cy + 0.05 * s, cz + 0.34 * s, accent_col))
+        # Kite shield (-X)
+        faces.extend(box_faces(cx - 0.36 * s, cy - 0.06 * s, cz + 0.18 * s, cx - 0.24 * s, cy + 0.22 * s, cz + 0.66 * s, body_col, accent_col))
+        faces.extend(box_faces(cx - 0.37 * s, cy + 0.02 * s, cz + 0.34 * s, cx - 0.23 * s, cy + 0.14 * s, cz + 0.50 * s, accent_col))
+        return faces
+
+    if class_id in ("rogue", "assassin"):
+        # Agile crouched legs, hooded cloak draping back, scarf & dual curved daggers
+        faces.extend(box_faces(cx - 0.18 * s, cy - 0.09 * s, cz, cx - 0.05 * s, cy + 0.09 * s, cz + 0.19 * s, boot_col))
+        faces.extend(box_faces(cx + 0.05 * s, cy - 0.05 * s, cz, cx + 0.18 * s, cy + 0.13 * s, cz + 0.19 * s, boot_col))
+        # Slightly crouched agile torso
+        faces.extend(box_faces(cx - 0.17 * s, cy - 0.12 * s, cz + 0.19 * s, cx + 0.17 * s, cy + 0.12 * s, cz + 0.54 * s, body_col))
+        # Trailing cloak behind (-Y)
+        faces.extend(box_faces(cx - 0.20 * s, cy - 0.22 * s, cz + 0.08 * s, cx + 0.20 * s, cy - 0.10 * s, cz + 0.58 * s, dark_cloth))
+        # Crimson/accent scarf
+        faces.extend(box_faces(cx - 0.19 * s, cy - 0.14 * s, cz + 0.50 * s, cx + 0.19 * s, cy + 0.15 * s, cz + 0.57 * s, accent_col))
+        # Head + deep hood cowl
+        faces.extend(sphere_faces(cx, cy, cz + 0.72 * s, 0.17 * s, skin))
+        faces.extend(box_faces(cx - 0.19 * s, cy - 0.18 * s, cz + 0.62 * s, cx + 0.19 * s, cy + 0.06 * s, cz + 0.92 * s, dark_cloth))
+        faces.extend(frustum_faces(cx, cy - 0.04 * s, cz + 0.86 * s, cz + 1.06 * s, 0.18 * s, 0.04 * s, 8, body_col))
+        faces.extend(box_faces(cx - 0.08 * s, cy + 0.14 * s, cz + 0.71 * s, cx - 0.03 * s, cy + 0.18 * s, cz + 0.75 * s, accent_col))
+        faces.extend(box_faces(cx + 0.03 * s, cy + 0.14 * s, cz + 0.71 * s, cx + 0.08 * s, cy + 0.18 * s, cz + 0.75 * s, accent_col))
+        # Dual curved daggers
+        faces.extend(box_faces(cx - 0.31 * s, cy + 0.02 * s, cz + 0.26 * s, cx - 0.24 * s, cy + 0.09 * s, cz + 0.62 * s, (212, 222, 238)))
+        faces.extend(box_faces(cx - 0.34 * s, cy + 0.06 * s, cz + 0.46 * s, cx - 0.25 * s, cy + 0.12 * s, cz + 0.66 * s, (232, 240, 250)))
+        faces.extend(box_faces(cx + 0.24 * s, cy + 0.02 * s, cz + 0.26 * s, cx + 0.31 * s, cy + 0.09 * s, cz + 0.62 * s, (212, 222, 238)))
+        faces.extend(box_faces(cx + 0.25 * s, cy + 0.06 * s, cz + 0.46 * s, cx + 0.34 * s, cy + 0.12 * s, cz + 0.66 * s, (232, 240, 250)))
+        return faces
+
+    if class_id == "ranger":
+        # Grounded leather boots, green tunic, wooden quiver on back, feathered hunter cap & drawn longbow
+        faces.extend(box_faces(cx - 0.15 * s, cy - 0.07 * s, cz, cx - 0.04 * s, cy + 0.09 * s, cz + 0.22 * s, boot_col))
+        faces.extend(box_faces(cx + 0.04 * s, cy - 0.07 * s, cz, cx + 0.15 * s, cy + 0.09 * s, cz + 0.22 * s, boot_col))
+        faces.extend(box_faces(cx - 0.17 * s, cy - 0.13 * s, cz + 0.22 * s, cx + 0.17 * s, cy + 0.13 * s, cz + 0.60 * s, body_col))
+        faces.extend(box_faces(cx - 0.18 * s, cy - 0.14 * s, cz + 0.34 * s, cx + 0.18 * s, cy + 0.14 * s, cz + 0.40 * s, (124, 82, 48)))
+        # Quiver + arrow fletching on back (-Y)
+        faces.extend(box_faces(cx - 0.12 * s, cy - 0.24 * s, cz + 0.34 * s, cx + 0.02 * s, cy - 0.12 * s, cz + 0.78 * s, (132, 86, 48)))
+        faces.extend(box_faces(cx - 0.10 * s, cy - 0.22 * s, cz + 0.78 * s, cx + 0.0 * s, cy - 0.14 * s, cz + 0.88 * s, accent_col))
+        # Head + feathered hunter cap
+        faces.extend(sphere_faces(cx, cy, cz + 0.78 * s, 0.18 * s, skin))
+        faces.extend(frustum_faces(cx, cy, cz + 0.88 * s, cz + 1.08 * s, 0.19 * s, 0.04 * s, 8, body_col))
+        faces.extend(box_faces(cx - 0.24 * s, cy - 0.02 * s, cz + 0.92 * s, cx - 0.12 * s, cy + 0.04 * s, cz + 1.12 * s, accent_col))
+        faces.extend(box_faces(cx - 0.08 * s, cy + 0.15 * s, cz + 0.77 * s, cx - 0.03 * s, cy + 0.19 * s, cz + 0.82 * s, (30, 34, 48)))
+        faces.extend(box_faces(cx + 0.03 * s, cy + 0.15 * s, cz + 0.77 * s, cx + 0.08 * s, cy + 0.19 * s, cz + 0.82 * s, (30, 34, 48)))
+        # Drawn longbow (+X) with curved limbs & arrow
+        faces.extend(box_faces(cx + 0.26 * s, cy - 0.03 * s, cz + 0.22 * s, cx + 0.32 * s, cy + 0.03 * s, cz + 0.94 * s, (158, 108, 58)))
+        faces.extend(box_faces(cx + 0.22 * s, cy - 0.02 * s, cz + 0.18 * s, cx + 0.28 * s, cy + 0.02 * s, cz + 0.28 * s, (142, 92, 48)))
+        faces.extend(box_faces(cx + 0.22 * s, cy - 0.02 * s, cz + 0.88 * s, cx + 0.28 * s, cy + 0.02 * s, cz + 0.98 * s, (142, 92, 48)))
+        faces.extend(box_faces(cx + 0.18 * s, cy + 0.04 * s, cz + 0.56 * s, cx + 0.42 * s, cy + 0.08 * s, cz + 0.60 * s, (214, 222, 236)))
+        return faces
+
+    # Fallback grounded tank/knight model
+    faces.extend(box_faces(cx - 0.16 * s, cy - 0.08 * s, cz, cx - 0.04 * s, cy + 0.10 * s, cz + 0.22 * s, trim_col))
+    faces.extend(box_faces(cx + 0.04 * s, cy - 0.08 * s, cz, cx + 0.16 * s, cy + 0.10 * s, cz + 0.22 * s, trim_col))
+    faces.extend(box_faces(cx - 0.22 * s, cy - 0.16 * s, cz + 0.22 * s, cx + 0.22 * s, cy + 0.16 * s, cz + 0.64 * s, body_col, accent_col))
+    faces.extend(sphere_faces(cx, cy, cz + 0.80 * s, 0.18 * s, skin))
+    faces.extend(frustum_faces(cx, cy, cz + 0.90 * s, cz + 1.08 * s, 0.19 * s, 0.19 * s, 8, (186, 198, 214)))
+    faces.extend(box_faces(cx - 0.34 * s, cy - 0.08 * s, cz + 0.18 * s, cx - 0.20 * s, cy + 0.20 * s, cz + 0.72 * s, (132, 162, 186), accent_col))
     return faces

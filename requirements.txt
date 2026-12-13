@@ -1,2 +1,4 @@
 pygame-ce>=2.5
 pytest>=8.0
+ursina>=7.0
+numpy>=1.24

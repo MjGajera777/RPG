@@ -11,8 +11,9 @@ from .battle import (
 )
 from .battle_ui import BattleScreen
 from .camera import Camera
+from .overworld3d import Overworld3D
 from .player import Player
-from .render import draw_hud, draw_player, draw_world
+from .render import draw_hud
 from .settings import (
     BATTLE_BOARD_H,
     BATTLE_BOARD_W,
@@ -62,6 +63,7 @@ class Game:
         ]
         self.roster_index = 0
         self.world = TileMap.load(MAPS_DIR / "starting_town.json")
+        self.overworld3d = Overworld3D(self.world)
         self.player = Player(*self.world.spawn, status=self.roster[0])
         self.sprites = PlayerSprites(
             gender=self.player.status.gender,
@@ -91,10 +93,11 @@ class Game:
         return sheet
 
     def _party_combatants(self, w: int, h: int) -> list[Combatant]:
-        """Deploy all party members into the bottom half of the board."""
-        min_y = h // 2
+        """Deploy all party members inside the bottom 3-row player territory."""
+        zone_rows = max(1, round(h * 0.3))
+        min_y = max(0, h - zone_rows)
         slots = [
-            (min(w - 1, max(0, w // 2 - 1)), min(h - 1, min_y + 2)),  # Mage (mid-back)
+            (min(w - 1, max(0, w // 2 - 2)), min(h - 1, min_y + 1)),  # Mage (mid-back)
             (min(w - 1, max(0, w // 2)), min(h - 1, min_y)),          # Warrior (frontline)
             (min(w - 1, max(0, w // 2 + 2)), min(h - 1, min_y + 1)),  # Rogue (flank)
             (min(w - 1, max(0, w // 2 + 1)), h - 1),                  # Ranger (backline)
@@ -246,6 +249,8 @@ class Game:
                     self.status_window.open(view_mode="menu")
                 else:
                     self.battle_screen.handle_event(event)
+            elif event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION, pygame.MOUSEWHEEL):
+                self.overworld3d.handle_event(event)
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.running = False
@@ -307,8 +312,7 @@ class Game:
         if self.battle_screen is not None:
             self.battle_screen.draw(self.screen)
         else:
-            draw_world(self.screen, self.world, self.tiles, self.camera, self.time)
-            draw_player(self.screen, self.player, self.sprites, self.camera)
+            self.overworld3d.draw(self.screen, self.player, self.roster, self.time)
             draw_hud(self.screen, self.font, self.world, self.player,
                      self.clock.get_fps(), self.debug,
                      status_open=self.status_window.is_open,
